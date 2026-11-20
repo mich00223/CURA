@@ -64,7 +64,9 @@ if ($rf !== '') { $w[] = 'r.code = ?'; $pr[] = $rf; }
 $list = rows('SELECT u.*, r.code AS role, r.name AS role_name FROM users u JOIN roles r ON r.id = u.role_id WHERE ' . implode(' AND ', $w) . ' ORDER BY (r.code = "resident"), u.last_name LIMIT 200', $pr);
 $et = $edit ? row('SELECT u.*, r.code AS role, sp.position, sp.license_no, sp.specialization FROM users u JOIN roles r ON r.id = u.role_id LEFT JOIN staff_profiles sp ON sp.user_id = u.id WHERE u.id = ?', [$edit]) : null;
 page_start('User Accounts');
-if ($et): ?>
+if (APP_ENV === 'local'): ?>
+<div class="alert a-info">Need other user roles for testing? <a href="<?= url('seed_demo.php') ?>">Create demo Doctor, Nurse, Receptionist, and Resident accounts</a>.</div>
+<?php endif; if ($et): ?>
 <div class="card"><h2>Edit account — <?= e($et['first_name'] . ' ' . $et['last_name']) ?></h2><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="edit"><input type="hidden" name="id" value="<?= $et['id'] ?>">
 <div class="fg"><?= input_field('First name', 'first_name', $et['first_name'], 'text', 'required') ?><?= input_field('Middle name', 'middle_name', $et['middle_name']) ?><?= input_field('Last name', 'last_name', $et['last_name'], 'text', 'required') ?><?= input_field('Mobile', 'mobile', $et['mobile'], 'tel') ?><?= input_field('Email', 'email', $et['email'], 'email') ?>
 <?php if ($et['role'] !== 'resident'): ?><?= select_field('Role', 'role', $staffRoles, $et['role']) ?><?= input_field('Position', 'position', $et['position']) ?><?= input_field('License no. (doctors/nurses)', 'license_no', $et['license_no']) ?><?= input_field('Specialization', 'specialization', $et['specialization']) ?><?php endif; ?></div>

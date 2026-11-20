@@ -22,11 +22,13 @@ if (is_post()) {
 }
 public_start('Forgot password');
 ?>
+<div class="auth-card">
 <h2>Forgot your password?</h2><p class="sub">Enter your registered mobile number. We will text you a code to set a new password.</p>
 <form method="post"><?= csrf_field() ?>
   <?= input_field('Mobile number', 'mobile', '', 'tel', 'required placeholder="09171234567" autofocus') ?>
   <button class="btn lg mt" style="width:100%;justify-content:center">Send code</button>
 </form>
 <p class="hint mt">Staff accounts without a mobile number: please ask the Super Admin to reset your password.</p>
+</div>
 <div class="authlinks"><a href="<?= url('login.php') ?>">Back to login</a></div>
 <?php public_end();

@@ -59,6 +59,7 @@ if (is_post()) {
 }
 public_start('Create account', true);
 ?>
+<div class="auth-card auth-card-wide">
 <h2>Create your resident account</h2><p class="sub">Provide your details once. We will verify your mobile number with a 6-digit code (OTP).</p>
 <?php foreach ($err as $m): ?><div class="alert a-error"><?= e($m) ?></div><?php endforeach; ?>
 <form method="post" autocomplete="off">
@@ -97,5 +98,6 @@ public_start('Create account', true);
     <span>I have read the <a href="<?= url('privacy.php') ?>" target="_blank">Privacy Notice</a> and I consent to the collection and use of my personal and health information by the health center in accordance with the Data Privacy Act of 2012 (RA 10173).</span></label>
   <button class="btn lg mt">Register and send OTP</button>
 </form>
+</div>
 <div class="authlinks"><span>Already registered? <a href="<?= url('login.php') ?>">Log in</a></span></div>
 <?php public_end();

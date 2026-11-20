@@ -42,8 +42,9 @@ if (is_post()) {
         }
     }
 }
-public_start('Log in');
+public_start('Log in', true);
 ?>
+<div class="auth-card">
 <h2>Welcome back</h2><p class="sub">Log in to book appointments and view your health records.</p>
 <?php if ($err): ?><div class="alert a-error"><?= e($err) ?></div><?php endif; ?>
 <form method="post" autocomplete="on">
@@ -54,5 +55,10 @@ public_start('Log in');
   </div>
   <button class="btn lg mt" style="width:100%;justify-content:center">Log in</button>
 </form>
-<div class="authlinks"><a href="<?= url('forgot.php') ?>">Forgot password?</a><a href="<?= url('register.php') ?>">Create a resident account</a></div>
+</div>
+<div class="authlinks">
+  <a class="authlink" href="<?= url('forgot.php') ?>">Forgot password?</a>
+  <span class="auth-divider" aria-hidden="true"></span>
+  <a class="authlink primary" href="<?= url('register.php') ?>">Create a resident account</a>
+</div>
 <?php public_end();

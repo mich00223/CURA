@@ -47,6 +47,7 @@ if (is_post()) {
 $test = $_SESSION['test_otp'] ?? null;
 public_start('Verify mobile number');
 ?>
+<div class="auth-card">
 <h2>Verify your mobile number</h2>
 <p class="sub">We sent a 6-digit code to <b><?= e(substr($mobile, 0, 4) . '•••••' . substr($mobile, -2)) ?></b>. It expires in <?= (int) env('OTP_TTL_MIN', 5) ?> minutes.</p>
 <?php if ($test && $test['mobile'] === $mobile && APP_ENV === 'local' && env('SMS_DRIVER') === 'test'): ?>
@@ -61,5 +62,6 @@ public_start('Verify mobile number');
   <?= csrf_field() ?><input type="hidden" name="action" value="resend">
   <button class="btn sec sm" id="resendBtn">Resend code</button><span class="muted small" id="cooldown" data-left="<?= otp_cooldown_left($mobile, 'register') ?>"></span>
 </form>
+</div>
 <div class="authlinks"><a href="<?= url('login.php') ?>">Back to login</a><a href="<?= url('register.php') ?>">Use a different number</a></div>
 <?php public_end();

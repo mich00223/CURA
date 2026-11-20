@@ -25,6 +25,7 @@ if (is_post()) {
 $test = $_SESSION['test_otp'] ?? null;
 public_start('Reset password');
 ?>
+<div class="auth-card">
 <h2>Set a new password</h2><p class="sub">Enter the 6-digit code we sent and choose a new password.</p>
 <?php if ($test && $test['mobile'] === $mobile && APP_ENV === 'local' && env('SMS_DRIVER') === 'test'): ?>
   <div class="alert a-warning test"><b>TEST MODE — no SMS was sent.</b><br>Your code is <b><?= e($test['code']) ?></b></div>
@@ -37,5 +38,6 @@ public_start('Reset password');
   </div>
   <button class="btn lg mt" style="width:100%;justify-content:center">Change password</button>
 </form>
+</div>
 <div class="authlinks"><a href="<?= url('forgot.php') ?>">Send a new code</a><a href="<?= url('login.php') ?>">Back to login</a></div>
 <?php public_end();
