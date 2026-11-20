@@ -1,4 +1,4 @@
-`<?php
+<?php
 // CURA configuration loader. Reads settings from the .env file in the project root.
 define('CURA_ROOT', dirname(__DIR__));
 

@@ -1,0 +1,9 @@
+[17-Nov-2026 22:28:59 Asia/Manila] DB connection failed: SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it
+[17-Nov-2026 22:34:59 Asia/Manila] PHP Fatal error:  Uncaught PDOException: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'cura.rate_limits' doesn't exist in C:\Users\loret\OneDrive\Documents\cura\includes\bootstrap.php:54
+Stack trace:
+#0 C:\Users\loret\OneDrive\Documents\cura\includes\bootstrap.php(54): PDO->prepare('SELECT COUNT(*)...')
+#1 C:\Users\loret\OneDrive\Documents\cura\includes\bootstrap.php(62): q('SELECT COUNT(*)...', Array)
+#2 C:\Users\loret\OneDrive\Documents\cura\includes\bootstrap.php(259): val('SELECT COUNT(*)...', Array)
+#3 C:\Users\loret\OneDrive\Documents\cura\register.php(8): rate_limited('register:127.0....', 10, 3600)
+#4 {main}
+  thrown in C:\Users\loret\OneDrive\Documents\cura\includes\bootstrap.php on line 54

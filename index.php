@@ -15,7 +15,7 @@ $days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CURA · <?= e($center) ?></title>
   <link rel="icon" href="<?= url('assets/images/logo.svg') ?>">
-  <link rel="stylesheet" href="<?= url('assets/css/cura.css') ?>?v=2">
+  <link rel="stylesheet" href="<?= url('assets/css/cura.css') ?>?v=3">
   <style>
     .hero { padding: 64px 20px; background: linear-gradient(135deg, var(--light) 0%, #FFFFFF 100%); border-bottom: 1px solid var(--line); text-align: center; }
     .hero h1 { font-size: 2.5rem; max-width: 700px; margin: 0 auto 16px; color: var(--navy); }
