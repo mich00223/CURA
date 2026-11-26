@@ -6,26 +6,43 @@ if (is_post()) {
     if (!$manage) { flash('error', 'You are not allowed to change the inventory.'); redirect('inventory.php'); }
     $act = p('action');
     try {
-        if ($act === 'add_medicine' || $act === 'edit_medicine') {
-            $f = [p('name'), p('generic_name'), p('brand') ?: null, p('strength'), p('form'), p('unit') ?: 'pc', max(0, (int) p('reorder_level'))];
-            if ($f[0] === '' || $f[1] === '' || $f[3] === '' || $f[4] === '') { throw new RuntimeException('Name, generic name, strength and form are required.'); }
-            if ($act === 'add_medicine') {
-                q('INSERT INTO medicines (name, generic_name, brand, strength, form, unit, reorder_level) VALUES (?, ?, ?, ?, ?, ?, ?)', $f);
-                audit('medicine_added', 'medicine', (int) db()->lastInsertId(), $f[0]);
-                flash('success', 'Medicine added. Now record received stock to make it available.');
-            } else {
-                q('UPDATE medicines SET name = ?, generic_name = ?, brand = ?, strength = ?, form = ?, unit = ?, reorder_level = ? WHERE id = ?', array_merge($f, [(int) p('id')]));
-                audit('medicine_edited', 'medicine', (int) p('id'), $f[0]);
-                flash('success', 'Medicine updated.');
-            }
+        if ($act === 'add_medicine') {
+            $name = trim(p('name')); $qty = filter_var(p('qty'), FILTER_VALIDATE_INT);
+            $unit = p('unit'); $expiry = p('expiry_date'); $supplier = trim(p('supplier')); $notes = trim(p('notes'));
+            $expiryDate = DateTime::createFromFormat('Y-m-d', $expiry);
+            if ($name === '') { throw new RuntimeException('Enter the medicine name.'); }
+            if ($qty === false || $qty < 1) { throw new RuntimeException('Quantity must be at least 1.'); }
+            if (!in_array($unit, ['tablet', 'capsule', 'bottle', 'box', 'vial', 'sachet', 'unit'], true)) { throw new RuntimeException('Choose a valid stock unit.'); }
+            if (!$expiryDate || $expiryDate->format('Y-m-d') !== $expiry || $expiry < date('Y-m-d')) { throw new RuntimeException('Enter an expiry date today or later.'); }
+            if (mb_strlen($supplier) > 120 || mb_strlen($notes) > 255) { throw new RuntimeException('Supplier must be under 120 characters and notes under 256 characters.'); }
+            $pdo = db(); $pdo->beginTransaction();
+            q("INSERT INTO medicines (name, generic_name, strength, form, unit, reorder_level) VALUES (?, ?, '', 'Other', ?, 20)", [$name, $name, $unit]);
+            $medicineId = (int) $pdo->lastInsertId();
+            $batchNo = 'INIT-' . str_pad((string) $medicineId, 6, '0', STR_PAD_LEFT);
+            q('INSERT INTO medicine_batches (medicine_id, batch_no, expiry_date, qty_received, qty_available, supplier, date_received, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [$medicineId, $batchNo, $expiry, $qty, $qty, $supplier ?: null, date('Y-m-d'), $u['id']]);
+            q("INSERT INTO inventory_transactions (medicine_id, batch_id, type, quantity, note, user_id) VALUES (?, ?, 'receive', ?, ?, ?)",
+                [$medicineId, (int) $pdo->lastInsertId(), $qty, $notes ?: 'Initial stock received', $u['id']]);
+            $pdo->commit();
+            audit('medicine_added', 'medicine', $medicineId, $name . ' +' . $qty . ' ' . $unit);
+            flash('success', 'Medicine and initial stock saved.');
+        } elseif ($act === 'edit_medicine') {
+            $name = trim(p('name')); $unit = p('unit');
+            if ($name === '') { throw new RuntimeException('Enter the medicine name.'); }
+            if (!in_array($unit, ['tablet', 'capsule', 'bottle', 'box', 'vial', 'sachet', 'unit'], true)) { throw new RuntimeException('Choose a valid stock unit.'); }
+            q('UPDATE medicines SET name = ?, unit = ? WHERE id = ?', [$name, $unit, (int) p('id')]);
+            audit('medicine_edited', 'medicine', (int) p('id'), $name);
+            flash('success', 'Medicine updated.');
         } elseif ($act === 'receive') {
-            $mid = (int) p('medicine_id'); $qty = (int) p('qty'); $exp = p('expiry_date'); $bn = p('batch_no');
+            $mid = (int) p('medicine_id'); $qty = (int) p('qty'); $exp = p('expiry_date'); $bn = trim(p('batch_no'));
             if (!val('SELECT id FROM medicines WHERE id = ? AND is_active = 1', [$mid])) { throw new RuntimeException('Select a medicine.'); }
             if ($qty < 1) { throw new RuntimeException('Quantity must be at least 1.'); }
             $d = DateTime::createFromFormat('Y-m-d', $exp);
             if (!$d || $d->format('Y-m-d') !== $exp) { throw new RuntimeException('Enter a valid expiry date.'); }
             if ($exp < date('Y-m-d')) { throw new RuntimeException('This batch is already expired and cannot be received into stock.'); }
-            if ($bn === '') { throw new RuntimeException('Batch number is required.'); }
+            if ($bn === '') { $bn = 'AUTO-' . $mid . '-' . date('ymdHis') . '-' . random_int(100, 999); }
+            $supplier = trim(p('supplier')); $notes = trim(p('notes'));
+            if (mb_strlen($supplier) > 120 || mb_strlen($notes) > 255) { throw new RuntimeException('Supplier must be under 120 characters and notes under 256 characters.'); }
             $pdo = db(); $pdo->beginTransaction();
             $b = row('SELECT * FROM medicine_batches WHERE medicine_id = ? AND batch_no = ? FOR UPDATE', [$mid, $bn]);
             if ($b) {
@@ -33,10 +50,10 @@ if (is_post()) {
                 q('UPDATE medicine_batches SET qty_available = qty_available + ?, qty_received = qty_received + ? WHERE id = ?', [$qty, $qty, $b['id']]);
                 $bid = (int) $b['id'];
             } else {
-                q('INSERT INTO medicine_batches (medicine_id, batch_no, expiry_date, qty_received, qty_available, supplier, date_received, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$mid, $bn, $exp, $qty, $qty, p('supplier') ?: null, p('date_received') ?: date('Y-m-d'), $u['id']]);
+                q('INSERT INTO medicine_batches (medicine_id, batch_no, expiry_date, qty_received, qty_available, supplier, date_received, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$mid, $bn, $exp, $qty, $qty, $supplier ?: null, date('Y-m-d'), $u['id']]);
                 $bid = (int) $pdo->lastInsertId();
             }
-            q("INSERT INTO inventory_transactions (medicine_id, batch_id, type, quantity, note, user_id) VALUES (?, ?, 'receive', ?, ?, ?)", [$mid, $bid, $qty, p('supplier') ? 'Received from ' . p('supplier') : 'Stock received', $u['id']]);
+            q("INSERT INTO inventory_transactions (medicine_id, batch_id, type, quantity, note, user_id) VALUES (?, ?, 'receive', ?, ?, ?)", [$mid, $bid, $qty, $notes ?: ($supplier ? 'Received from ' . $supplier : 'Stock received'), $u['id']]);
             $pdo->commit();
             audit('stock_received', 'medicine', $mid, 'Batch ' . $bn . ' +' . $qty);
             flash('success', 'Stock recorded.');
@@ -80,9 +97,11 @@ $allMeds = rows('SELECT id, name, strength, form FROM medicines WHERE is_active 
 if ($medId) {
     $m = row('SELECT * FROM medicines WHERE id = ?', [$medId]);
     if (!$m) { redirect('inventory.php'); }
-    echo '<p><a href="' . url('inventory.php') . '">← Back to inventory</a></p><div class="card"><h2>' . e($m['name'] . ' ' . $m['strength'] . ' · ' . $m['form']) . '</h2><p class="muted">' . e($m['generic_name']) . ($m['brand'] ? ' · ' . e($m['brand']) : '') . ' · reorder level ' . (int) $m['reorder_level'] . ' ' . e($m['unit']) . '</p>';
+    echo '<p><a href="' . url('inventory.php') . '">Back to inventory</a></p><div class="card"><h2>' . e(medicine_label($m)) . '</h2><p class="muted">' . ($m['generic_name'] !== $m['name'] ? e($m['generic_name']) : '') . ($m['brand'] ? ' · ' . e($m['brand']) : '') . ' · reorder level ' . (int) $m['reorder_level'] . ' ' . e($m['unit']) . '</p>';
     if ($manage) {
-        echo '<details><summary>Edit medicine details</summary><form method="post" class="mt">' . csrf_field() . '<input type="hidden" name="action" value="edit_medicine"><input type="hidden" name="id" value="' . $medId . '"><input type="hidden" name="back" value="med=' . $medId . '"><div class="fg">' . input_field('Name', 'name', $m['name'], 'text', 'required') . input_field('Generic name', 'generic_name', $m['generic_name'], 'text', 'required') . input_field('Brand', 'brand', $m['brand']) . input_field('Strength', 'strength', $m['strength'], 'text', 'required') . input_field('Form', 'form', $m['form'], 'text', 'required') . input_field('Unit', 'unit', $m['unit']) . input_field('Reorder level', 'reorder_level', $m['reorder_level'], 'number', 'min="0"') . '</div><button class="btn mt">Save</button></form></details>';
+        $unitOptions = ['tablet' => 'Tablet', 'capsule' => 'Capsule', 'bottle' => 'Bottle', 'box' => 'Box', 'vial' => 'Vial', 'sachet' => 'Sachet', 'unit' => 'Unit'];
+        if (!isset($unitOptions[$m['unit']])) { $unitOptions[$m['unit']] = $m['unit']; }
+        echo '<details><summary>Edit medicine details</summary><form method="post" class="mt">' . csrf_field() . '<input type="hidden" name="action" value="edit_medicine"><input type="hidden" name="id" value="' . $medId . '"><input type="hidden" name="back" value="med=' . $medId . '"><div class="fg">' . input_field('Medicine name', 'name', $m['name'], 'text', 'required') . select_field('Unit', 'unit', $unitOptions, $m['unit'], 'required') . '</div><button class="btn mt">Save</button></form></details>';
     }
     echo '</div><div class="card"><h2>Batches</h2><div class="tw"><table><thead><tr><th>Batch</th><th>Expiry</th><th>Received</th><th>Available</th><th>Supplier</th><th>Status</th><th></th></tr></thead><tbody>';
     foreach (rows('SELECT * FROM medicine_batches WHERE medicine_id = ? ORDER BY expiry_date', [$medId]) as $b) {
@@ -105,15 +124,16 @@ echo '<div class="tabs">';
 foreach ($tabs as $k => $l) { echo '<a class="' . ($tab === $k ? 'on' : '') . '" href="' . url('inventory.php?tab=' . $k) . '">' . e($l) . '</a>'; }
 echo '</div>';
 if ($tab === 'add' && $manage) {
-    echo '<div class="card"><h2>Add a medicine</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="add_medicine"><input type="hidden" name="back" value="tab=receive"><div class="fg">' . input_field('Medicine name *', 'name', '', 'text', 'required') . input_field('Generic name *', 'generic_name', '', 'text', 'required') . input_field('Brand (optional)', 'brand') . input_field('Dosage / strength *', 'strength', '', 'text', 'required placeholder="500 mg"') . input_field('Form *', 'form', '', 'text', 'required placeholder="Tablet, Syrup, Capsule"') . input_field('Unit', 'unit', 'tablet') . input_field('Low-stock (reorder) level', 'reorder_level', '20', 'number', 'min="0"') . '</div><button class="btn mt">Add medicine</button></form></div>';
+    $unitOptions = ['' => 'Choose a unit', 'tablet' => 'Tablet', 'capsule' => 'Capsule', 'bottle' => 'Bottle', 'box' => 'Box', 'vial' => 'Vial', 'sachet' => 'Sachet', 'unit' => 'Unit'];
+    echo '<div class="card"><h2>Add a medicine</h2><p class="muted small">Enter the name as it appears on the package, including strength or form when relevant. Initial stock will be recorded with it.</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="add_medicine"><div class="fg">' . input_field('Medicine name', 'name', '', 'text', 'required maxlength="120"') . input_field('Quantity', 'qty', '', 'number', 'required min="1" step="1"') . select_field('Unit', 'unit', $unitOptions, '', 'required') . input_field('Expiry date', 'expiry_date', '', 'date', 'required min="' . date('Y-m-d') . '"') . input_field('Supplier', 'supplier', '', 'text', 'maxlength="120"') . input_field('Notes', 'notes', '', 'text', 'maxlength="255"') . '</div><button class="btn mt">Add medicine and stock</button></form></div>';
 } elseif ($tab === 'receive' && $manage) {
     echo '<div class="card"><h2>Record stock received</h2><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="receive"><div class="fg"><label class="f"><span>Medicine *</span><select name="medicine_id" required><option value="">Select…</option>';
-    foreach ($allMeds as $m) { echo '<option value="' . $m['id'] . '">' . e($m['name'] . ' ' . $m['strength'] . ' ' . $m['form']) . '</option>'; }
-    echo '</select></label>' . input_field('Batch number *', 'batch_no', '', 'text', 'required') . input_field('Expiration date *', 'expiry_date', '', 'date', 'required min="' . date('Y-m-d') . '"') . input_field('Quantity received *', 'qty', '', 'number', 'required min="1"') . input_field('Supplier (optional)', 'supplier') . input_field('Date received', 'date_received', date('Y-m-d'), 'date', 'max="' . date('Y-m-d') . '"') . '</div><button class="btn mt">Save stock</button></form></div>';
+    foreach ($allMeds as $m) { echo '<option value="' . $m['id'] . '">' . e(medicine_label($m)) . '</option>'; }
+    echo '</select></label>' . input_field('Expiry date', 'expiry_date', '', 'date', 'required min="' . date('Y-m-d') . '"') . input_field('Quantity', 'qty', '', 'number', 'required min="1"') . input_field('Supplier', 'supplier', '', 'text', 'maxlength="120"') . input_field('Notes', 'notes', '', 'text', 'maxlength="255"') . '</div><button class="btn mt">Save stock</button></form></div>';
 } elseif ($tab === 'movements') {
     echo '<div class="card"><div class="tw"><table><thead><tr><th>When</th><th>Medicine</th><th>Type</th><th>Qty</th><th>Batch</th><th>Note</th><th>By</th></tr></thead><tbody>';
     foreach (rows('SELECT t.*, m.name, m.strength, b.batch_no, u.first_name, u.last_name FROM inventory_transactions t JOIN medicines m ON m.id = t.medicine_id LEFT JOIN medicine_batches b ON b.id = t.batch_id LEFT JOIN users u ON u.id = t.user_id ORDER BY t.id DESC LIMIT 200') as $t) {
-        echo '<tr><td class="nowrap">' . e(fmt_dt($t['created_at'])) . '</td><td>' . e($t['name'] . ' ' . $t['strength']) . '</td><td>' . e(str_replace('_', ' ', $t['type'])) . '</td><td><b style="color:' . ($t['quantity'] < 0 ? 'var(--bad)' : 'var(--ok)') . '">' . ($t['quantity'] > 0 ? '+' : '') . (int) $t['quantity'] . '</b></td><td>' . e((string) $t['batch_no']) . '</td><td class="small">' . e((string) $t['note']) . '</td><td class="small">' . e(trim(($t['first_name'] ?? '') . ' ' . ($t['last_name'] ?? ''))) . '</td></tr>';
+        echo '<tr><td class="nowrap">' . e(fmt_dt($t['created_at'])) . '</td><td>' . e(medicine_label($t)) . '</td><td>' . e(str_replace('_', ' ', $t['type'])) . '</td><td><b style="color:' . ($t['quantity'] < 0 ? 'var(--bad)' : 'var(--ok)') . '">' . ($t['quantity'] > 0 ? '+' : '') . (int) $t['quantity'] . '</b></td><td>' . e((string) $t['batch_no']) . '</td><td class="small">' . e((string) $t['note']) . '</td><td class="small">' . e(trim(($t['first_name'] ?? '') . ' ' . ($t['last_name'] ?? ''))) . '</td></tr>';
     }
     echo '</tbody></table></div></div>';
 } else {
@@ -122,7 +142,7 @@ if ($tab === 'add' && $manage) {
     $list = stock_summary($where, $pr);
     echo '<div class="card"><form class="filters" method="get">' . input_field('Search medicine', 'q', $qs, 'text', 'placeholder="Name, generic or brand"') . '<button class="btn">' . icon('search', 16) . ' Search</button></form><div class="tw"><table><thead><tr><th>ID</th><th>Medicine</th><th>Form</th><th>Available (unexpired)</th><th>Expired qty</th><th>Next expiry</th><th>Status</th><th></th></tr></thead><tbody>';
     foreach ($list as $m) {
-        echo '<tr><td>' . (int) $m['id'] . '</td><td><b>' . e($m['name'] . ' ' . $m['strength']) . '</b><div class="muted small">' . e($m['generic_name']) . ($m['brand'] ? ' · ' . e($m['brand']) : '') . '</div></td><td>' . e($m['form']) . '</td><td><b>' . (int) $m['stock'] . '</b> ' . e($m['unit']) . '<div class="muted small">reorder at ' . (int) $m['reorder_level'] . '</div></td><td>' . ((int) $m['expired_qty'] > 0 ? '<b style="color:var(--bad)">' . (int) $m['expired_qty'] . '</b>' : '0') . '</td><td class="nowrap">' . e(fmt_date($m['next_expiry'])) . '</td><td>' . stock_badge($m) . '</td><td><a class="btn sec sm" href="' . url('inventory.php?med=' . $m['id']) . '">Batches</a></td></tr>';
+        echo '<tr><td>' . (int) $m['id'] . '</td><td><b>' . e(medicine_label($m)) . '</b>' . ($m['generic_name'] !== $m['name'] || $m['brand'] ? '<div class="muted small">' . ($m['generic_name'] !== $m['name'] ? e($m['generic_name']) : '') . ($m['brand'] ? ' · ' . e($m['brand']) : '') . '</div>' : '') . '</td><td>' . e($m['form'] === 'Other' ? '—' : $m['form']) . '</td><td><b>' . (int) $m['stock'] . '</b> ' . e($m['unit']) . '<div class="muted small">reorder at ' . (int) $m['reorder_level'] . '</div></td><td>' . ((int) $m['expired_qty'] > 0 ? '<b style="color:var(--bad)">' . (int) $m['expired_qty'] . '</b>' : '0') . '</td><td class="nowrap">' . e(fmt_date($m['next_expiry'])) . '</td><td>' . stock_badge($m) . '</td><td><a class="btn sec sm" href="' . url('inventory.php?med=' . $m['id']) . '">Batches</a></td></tr>';
     }
     if (!$list) { echo empty_row(8, 'No medicines found.'); }
     echo '</tbody></table></div></div>';

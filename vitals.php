@@ -20,18 +20,27 @@ if (is_post() && can('vitals.record')) {
     $f = ['bp_systolic' => $num('bp_systolic', 50, 260), 'bp_diastolic' => $num('bp_diastolic', 30, 160), 'temperature' => $num('temperature', 30, 45, true), 'weight_kg' => $num('weight_kg', 1, 400, true),
           'height_cm' => $num('height_cm', 30, 250, true), 'pulse' => $num('pulse', 20, 250), 'resp_rate' => $num('resp_rate', 4, 80), 'spo2' => $num('spo2', 50, 100)];
     $labels = ['bp_systolic' => 'Systolic BP (50–260)', 'bp_diastolic' => 'Diastolic BP (30–160)', 'temperature' => 'Temperature (30–45 °C)', 'weight_kg' => 'Weight (1–400 kg)', 'height_cm' => 'Height (30–250 cm)', 'pulse' => 'Pulse (20–250)', 'resp_rate' => 'Respiratory rate (4–80)', 'spo2' => 'Oxygen saturation (50–100%)'];
-    $errs = [];
-    foreach ($f as $k => $x) { if ($x === false) { $errs[] = 'Invalid value for ' . $labels[$k] . '.'; } }
-    if (!$errs && (($f['bp_systolic'] === null) xor ($f['bp_diastolic'] === null))) { $errs[] = 'Enter both systolic and diastolic blood pressure.'; }
-    if (!$errs && $f['bp_systolic'] !== null && $f['bp_systolic'] <= $f['bp_diastolic']) { $errs[] = 'Systolic pressure must be higher than diastolic.'; }
-    if (!$errs && count(array_filter($f, function ($x) { return $x !== null; })) === 0) { $errs[] = 'Record at least one vital sign.'; }
-    if (!$errs && p('chief_complaint') === '') { $errs[] = 'Chief complaint is required.'; }
-    if ($errs) { foreach ($errs as $m) { flash('error', $m); } }
+    $fieldErrors = [];
+    foreach ($f as $k => $x) { if ($x === false) { $fieldErrors[$k] = 'Enter a valid ' . strtolower($labels[$k]) . '.'; } }
+    foreach (['bp_systolic', 'bp_diastolic', 'temperature', 'weight_kg', 'pulse'] as $requiredKey) {
+        if ($f[$requiredKey] === null && !isset($fieldErrors[$requiredKey])) { $fieldErrors[$requiredKey] = 'Please complete this field.'; }
+    }
+    if ($f['bp_systolic'] === null xor $f['bp_diastolic'] === null) {
+        if (!isset($fieldErrors['bp_systolic'])) { $fieldErrors['bp_systolic'] = 'Enter both blood pressure values.'; }
+        if (!isset($fieldErrors['bp_diastolic'])) { $fieldErrors['bp_diastolic'] = 'Enter both blood pressure values.'; }
+    }
+    if ($f['bp_systolic'] !== null && $f['bp_diastolic'] !== null && $f['bp_systolic'] <= $f['bp_diastolic']) {
+        $fieldErrors['bp_systolic'] = 'Systolic pressure must be higher than diastolic.';
+    }
+    if ($fieldErrors) {
+        $_SESSION['vitals_form_errors'] = $fieldErrors;
+        $_SESSION['vitals_form_values'] = array_intersect_key($_POST, array_flip(['bp_systolic', 'bp_diastolic', 'temperature', 'weight_kg', 'height_cm', 'pulse', 'nursing_notes']));
+    }
     else {
         $bmi = ($f['weight_kg'] && $f['height_cm']) ? round($f['weight_kg'] / pow($f['height_cm'] / 100, 2), 1) : null;
         $fl = vital_flags($f + ['bmi' => $bmi], $age);
         q('INSERT INTO vital_signs (visit_id, patient_id, bp_systolic, bp_diastolic, temperature, weight_kg, height_cm, bmi, pulse, resp_rate, spo2, chief_complaint, nursing_notes, flags, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$vid, $pat['id'], $f['bp_systolic'], $f['bp_diastolic'], $f['temperature'], $f['weight_kg'], $f['height_cm'], $bmi, $f['pulse'], $f['resp_rate'], $f['spo2'], p('chief_complaint'), p('nursing_notes') ?: null, implode('; ', $fl['flags']) ?: null, $u['id']]);
+            [$vid, $pat['id'], $f['bp_systolic'], $f['bp_diastolic'], $f['temperature'], $f['weight_kg'], $f['height_cm'], $bmi, $f['pulse'], null, null, $v['reason'], p('nursing_notes') ?: null, implode('; ', $fl['flags']) ?: null, $u['id']]);
         q('UPDATE visits SET nurse_id = ? WHERE id = ?', [$u['id'], $vid]);
         if (in_array($v['status'], ['checked_in', 'waiting'], true)) { set_status((int) $v['appt_id'], 'in_assessment', 'Assessment started (vitals recorded)'); }
         if ($fl['severe'] && $v['priority'] !== 'urgent') {
@@ -43,6 +52,9 @@ if (is_post() && can('vitals.record')) {
     }
     redirect('vitals.php?visit=' . $vid);
 }
+$formErrors = $_SESSION['vitals_form_errors'] ?? [];
+$formValues = $_SESSION['vitals_form_values'] ?? [];
+unset($_SESSION['vitals_form_errors'], $_SESSION['vitals_form_values']);
 $cur = rows('SELECT vs.*, u.first_name, u.last_name FROM vital_signs vs JOIN users u ON u.id = vs.recorded_by WHERE vs.visit_id = ? ORDER BY vs.id DESC', [$vid]);
 $prev = rows('SELECT vs.*, u.first_name, u.last_name FROM vital_signs vs JOIN users u ON u.id = vs.recorded_by WHERE vs.patient_id = ? AND vs.visit_id <> ? ORDER BY vs.id DESC LIMIT 8', [$pat['id'], $vid]);
 $hist = array_reverse(array_merge($cur ? [$cur[0]] : [], $prev));
@@ -60,20 +72,18 @@ page_start('Vital Signs & Assessment');
 
 <?php if ($canRecord): ?>
 <div class="card"><h2>Record vital signs</h2>
+<p class="hint">We only collect what we need to serve you. Your information stays private.</p>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="visit" value="<?= $vid ?>">
 <div class="fg">
-  <?= input_field('Blood pressure — systolic (mmHg)', 'bp_systolic', p('bp_systolic'), 'number', 'min="50" max="260"') ?>
-  <?= input_field('Blood pressure — diastolic (mmHg)', 'bp_diastolic', p('bp_diastolic'), 'number', 'min="30" max="160"') ?>
-  <?= input_field('Temperature (°C)', 'temperature', p('temperature'), 'number', 'step="0.1" min="30" max="45"') ?>
-  <?= input_field('Pulse rate (bpm)', 'pulse', p('pulse'), 'number', 'min="20" max="250"') ?>
-  <?= input_field('Respiratory rate (/min)', 'resp_rate', p('resp_rate'), 'number', 'min="4" max="80"') ?>
-  <?= input_field('Oxygen saturation (%)', 'spo2', p('spo2'), 'number', 'min="50" max="100"') ?>
-  <?= input_field('Weight (kg)', 'weight_kg', p('weight_kg'), 'number', 'step="0.1" min="1" max="400" id="weight"') ?>
-  <?= input_field('Height (cm)', 'height_cm', p('height_cm'), 'number', 'step="0.1" min="30" max="250" id="height"') ?>
+  <?= input_field('Blood pressure — systolic (mmHg)', 'bp_systolic', $formValues['bp_systolic'] ?? '', 'number', 'min="50" max="260" required', false, $formErrors['bp_systolic'] ?? '') ?>
+  <?= input_field('Blood pressure — diastolic (mmHg)', 'bp_diastolic', $formValues['bp_diastolic'] ?? '', 'number', 'min="30" max="160" required', false, $formErrors['bp_diastolic'] ?? '') ?>
+  <?= input_field('Temperature (°C)', 'temperature', $formValues['temperature'] ?? '', 'number', 'step="0.1" min="30" max="45" required', false, $formErrors['temperature'] ?? '') ?>
+  <?= input_field('Pulse rate (bpm)', 'pulse', $formValues['pulse'] ?? '', 'number', 'min="20" max="250" required', false, $formErrors['pulse'] ?? '') ?>
+  <?= input_field('Weight (kg)', 'weight_kg', $formValues['weight_kg'] ?? '', 'number', 'step="0.1" min="1" max="400" required id="weight"', false, $formErrors['weight_kg'] ?? '') ?>
+  <?= input_field('Height (cm)', 'height_cm', $formValues['height_cm'] ?? '', 'number', 'step="0.1" min="30" max="250" id="height"', false, $formErrors['height_cm'] ?? '') ?>
   <div class="f"><span>BMI (automatic)</span><div class="qno" id="bmiPreview">—</div></div>
 </div>
-<?= textarea_field('Chief complaint *', 'chief_complaint', p('chief_complaint') ?: ($cur[0]['chief_complaint'] ?? $v['reason']), 2, 'required') ?>
-<?= textarea_field('Nursing notes / observations', 'nursing_notes', p('nursing_notes'), 3) ?>
+<?= textarea_field('Remarks', 'nursing_notes', $formValues['nursing_notes'] ?? '', 3) ?>
 <p class="hint">Assessment date and nurse responsible are saved automatically (<?= e($u['first_name'] . ' ' . $u['last_name']) ?>, <?= e(date('M j, Y g:i A')) ?>).</p>
 <div class="actions mt"><button class="btn">Save vital signs</button></div></form></div>
 <?php endif; ?>

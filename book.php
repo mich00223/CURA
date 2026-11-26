@@ -50,18 +50,22 @@ if (!$pat && !$isRes) {
 if (!$pat) { echo '<div class="card empty">No patient profile found.</div>'; page_end(); exit; }
 $win = (int) setting('booking_window_days', 30);
 $selSvc = (int) (is_post() ? p('service_id') : g('service'));
+$selDate = is_post() ? p('date') : g('date', date('Y-m-d'));
 ?>
 <div class="card"><h2>Book an appointment<?= !$isRes ? ' for ' . e(pname($pat)) : '' ?></h2>
+<p class="hint">We only collect what we need to serve you. Your information stays private.</p>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="patient_id" value="<?= (int) $pat['id'] ?>">
   <div class="fg">
-    <label class="f"><span>1. Health service *</span><select name="service_id" id="service" required><option value="">Select a service…</option>
-      <?php foreach ($services as $s): ?><option value="<?= $s['id'] ?>" <?= $selSvc === (int) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option><?php endforeach; ?></select></label>
-    <label class="f"><span>2. Preferred date *</span><input type="date" name="date" id="date" required min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime("+$win days")) ?>" value="<?= e(p('date')) ?>"><div class="hint">Up to <?= $win ?> days ahead. Closed days have no time slots.</div></label>
+    <?php $serviceOptions = ['' => 'Select a service…']; foreach ($services as $service) { $serviceOptions[$service['id']] = $service['name']; } ?>
+    <?= select_field('Health service', 'service_id', $serviceOptions, $selSvc, 'id="service" required') ?>
+    <?= input_field('Preferred date', 'date', $selDate, 'date', 'id="date" required min="' . date('Y-m-d') . '" max="' . date('Y-m-d', strtotime("+$win days")) . '"') ?>
   </div>
-  <h3 class="fh">3. Available time slots</h3>
-  <div id="slots" class="slots"><span class="muted">Choose a service and a date to see available times.</span></div>
-  <h3 class="fh">4. Reason for consultation</h3>
-  <?= textarea_field('Briefly describe your concern *', 'reason', p('reason'), 3, 'required maxlength="500"') ?>
+  <p class="hint">Up to <?= $win ?> days ahead. Closed days have no time slots.</p>
+  <h3 class="fh">Available time slots</h3>
+  <div id="slots" class="slots" aria-describedby="time-slot-error"><span class="muted">Choose a service and a date to see available times.</span></div>
+  <small class="field-error" id="time-slot-error" role="alert" aria-live="polite"></small>
+  <h3 class="fh">Reason for consultation</h3>
+  <?= textarea_field('Briefly describe your concern', 'reason', p('reason'), 3, 'maxlength="500"') ?>
   <button class="btn lg mt">Submit appointment request</button>
 </form></div>
 <?php page_end();

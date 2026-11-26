@@ -2,9 +2,9 @@
 // Installation self-check. Works only when APP_ENV=local. Delete this file on a real server.
 require __DIR__ . '/config/config.php';
 if (APP_ENV !== 'local') { http_response_code(404); exit('Not found.'); }
-function line($ok, $label, $help = '') { echo '<tr><td>' . ($ok ? '✅' : '❌') . '</td><td>' . htmlspecialchars($label) . '</td><td>' . ($ok ? '' : htmlspecialchars($help)) . '</td></tr>'; }
+function line($ok, $label, $help = '') { $icon = $ok ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#34d399" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Passed"><path d="m5 12 4 4L19 6"/></svg>' : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fda4af" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Needs attention"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>'; echo '<tr><td>' . $icon . '</td><td>' . htmlspecialchars($label) . '</td><td>' . ($ok ? '' : htmlspecialchars($help)) . '</td></tr>'; }
 echo '<!DOCTYPE html><meta charset="utf-8"><title>CURA check</title><body style="font-family:Segoe UI,Arial;max-width:820px;margin:30px auto"><h2>CURA installation check</h2><table cellpadding="8" border="1" style="border-collapse:collapse;width:100%">';
-line(version_compare(PHP_VERSION, '8.0.0', '>='), 'PHP version ' . PHP_VERSION . ' (8.0+ needed)', 'Install a newer XAMPP.');
+line(version_compare(PHP_VERSION, '8.2.0', '>='), 'PHP version ' . PHP_VERSION . ' (8.2+ needed)', 'Install PHP 8.2 or newer in XAMPP.');
 line(extension_loaded('pdo_mysql'), 'PDO MySQL extension', 'Enable extension=pdo_mysql in php.ini');
 line(extension_loaded('mbstring'), 'mbstring extension', 'Enable extension=mbstring in php.ini');
 line(extension_loaded('curl'), 'cURL extension (needed for real SMS)', 'Enable extension=curl in php.ini');

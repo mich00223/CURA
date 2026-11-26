@@ -6,7 +6,7 @@ $vid = (int) (is_post() ? p('visit') : g('visit'));
 $v = row('SELECT v.*, a.status, a.reason, a.id AS appt_id, a.service_id, s.name AS service FROM visits v JOIN appointments a ON a.id = v.appointment_id JOIN health_services s ON s.id = a.service_id WHERE v.id = ?', [$vid]);
 if (!$v) { flash('error', 'Visit not found.'); redirect('queue.php'); }
 $pat = row('SELECT * FROM patients WHERE id = ?', [$v['patient_id']]);
-$FIELDS = ['chief_complaint' => 'Chief complaint', 'history_present_illness' => 'History of present illness', 'medical_history' => 'Relevant medical history', 'physical_exam' => 'Physical examination findings', 'observations' => 'Clinical observations', 'treatment_plan' => 'Treatment plan', 'doctor_notes' => "Doctor's notes", 'followup_instructions' => 'Follow-up instructions for the patient'];
+$FIELDS = ['chief_complaint' => 'Chief complaint', 'doctor_notes' => 'Notes'];
 $meds = [];
 foreach (rows('SELECT * FROM medicines WHERE is_active = 1') as $m) { $meds[(int) $m['id']] = $m; }
 
@@ -37,7 +37,7 @@ function parse_children(array $meds, &$err): array
         if ($mid === 0 && $other === '' && $dose === '' && $freq === '' && $dur === '' && $qty === 0) { continue; }
         if (($mid === 0 && $other === '') || $dose === '' || $freq === '' || $dur === '' || $qty < 1) { $err = 'Each medicine needs a name, dosage, frequency, duration and a quantity of 1 or more.'; continue; }
         if ($mid && !isset($meds[$mid])) { $err = 'A selected medicine was not found in the inventory list.'; continue; }
-        $name = $mid ? trim($meds[$mid]['name'] . ' ' . $meds[$mid]['strength'] . ' ' . $meds[$mid]['form']) : mb_substr($other, 0, 150);
+        $name = $mid ? medicine_label($meds[$mid]) : mb_substr($other, 0, 150);
         $rx[] = ['mid' => $mid ?: null, 'name' => $name, 'dose' => mb_substr($dose, 0, 60), 'freq' => mb_substr($freq, 0, 80), 'route' => mb_substr($route, 0, 40), 'dur' => mb_substr($dur, 0, 60), 'qty' => $qty, 'inst' => mb_substr($inst, 0, 255)];
     }
     foreach (($_POST['ref_dest'] ?? []) as $i => $dest) {
@@ -63,11 +63,11 @@ function write_children(int $cid, int $pid, int $doctor, array $dx, array $rx, a
 }
 function save_fields(int $cid, array $vals): void
 {
-    q('UPDATE consultations SET chief_complaint = ?, history_present_illness = ?, medical_history = ?, physical_exam = ?, observations = ?, treatment_plan = ?, doctor_notes = ?, followup_instructions = ? WHERE id = ?',
-        array_merge(array_map(function ($x) { return $x === '' ? null : $x; }, array_values($vals)), [$cid]));
+    q('UPDATE consultations SET chief_complaint = ?, doctor_notes = ? WHERE id = ?',
+        [$vals['chief_complaint'] !== '' ? $vals['chief_complaint'] : null, $vals['doctor_notes'] !== '' ? $vals['doctor_notes'] : null, $cid]);
 }
 
-$formDx = $formRx = $formRef = null; $vals = [];
+$formDx = $formRx = $formRef = null; $vals = []; $consultFieldErrors = [];
 foreach ($FIELDS as $k => $l) { $vals[$k] = $c ? (string) $c[$k] : ''; }
 if (is_post() && $isDoctor && $c) {
     $act = p('action');
@@ -85,16 +85,20 @@ if (is_post() && $isDoctor && $c) {
         [$dx, $rx, $ref] = parse_children($meds, $perr);
         $fu = p('followup_date');
         $problem = $perr;
+        if (!$problem && $vals['chief_complaint'] === '') {
+            $problem = 'Chief complaint is required.';
+            $consultFieldErrors['chief_complaint'] = $problem;
+        }
         if (!$problem && $act === 'finalize') {
-            if ($vals['chief_complaint'] === '') { $problem = 'Chief complaint is required to finalize.'; }
-            elseif (!$dx) { $problem = 'Enter at least one diagnosis before finalizing.'; }
+            if (!$dx) { $problem = 'Enter at least one diagnosis before finalizing.'; }
         }
         if (!$problem && $fu !== '') {
             $fd = DateTime::createFromFormat('Y-m-d', $fu);
             if (!$fd || $fd->format('Y-m-d') !== $fu || $fu <= date('Y-m-d')) { $problem = 'The follow-up date must be a valid future date.'; }
         }
         if ($problem) {
-            flash('error', $problem); $formDx = $dx; $formRx = $rx; $formRef = $ref;   // re-show what the doctor typed
+            if (!$consultFieldErrors) { flash('error', $problem); }
+            $formDx = $dx; $formRx = $rx; $formRef = $ref;
         } else {
             $pdo = db(); $pdo->beginTransaction();
             try {
@@ -104,7 +108,7 @@ if (is_post() && $isDoctor && $c) {
                     q("UPDATE consultations SET status = 'final', finalized_at = NOW() WHERE id = ?", [$c['id']]);
                     set_status((int) $v['appt_id'], 'completed', 'Consultation finalized');
                     q('UPDATE visits SET completed_at = NOW(), doctor_id = ? WHERE id = ?', [$u['id'], $vid]);
-                    if ($fu !== '') { q('INSERT INTO follow_ups (consultation_id, patient_id, recommended_date, instructions, created_by) VALUES (?, ?, ?, ?, ?)', [$c['id'], $pat['id'], $fu, $vals['followup_instructions'] ?: null, $u['id']]); }
+                    if ($fu !== '') { q('INSERT INTO follow_ups (consultation_id, patient_id, recommended_date, instructions, created_by) VALUES (?, ?, ?, ?, ?)', [$c['id'], $pat['id'], $fu, null, $u['id']]); }
                 }
                 $pdo->commit();
             } catch (Throwable $ex) {
@@ -137,7 +141,8 @@ if (is_post() && $isDoctor && $c) {
         }
     } elseif ($act === 'amend' && $c['status'] === 'final') {
         [$dx, $rx, $ref] = parse_children($meds, $perr);
-        if (p('amend_reason') === '') { flash('error', 'A reason for the amendment is required.'); $formDx = $dx; }
+        if ($vals['chief_complaint'] === '') { flash('error', 'Chief complaint is required.'); $consultFieldErrors['chief_complaint'] = 'Chief complaint is required.'; $formDx = $dx; }
+        elseif (p('amend_reason') === '') { flash('error', 'A reason for the amendment is required.'); $formDx = $dx; }
         elseif (!$dx) { flash('error', 'At least one diagnosis must remain.'); }
         elseif ($vals['chief_complaint'] === '') { flash('error', 'Chief complaint is required.'); $formDx = $dx; }
         else {
@@ -176,7 +181,7 @@ function rx_row(array $meds, array $r = []): string
 {
     $r += ['mid' => null, 'name' => '', 'dose' => '', 'freq' => '', 'route' => 'oral', 'dur' => '', 'qty' => '', 'inst' => ''];
     $h = '<div class="rep-row"><button type="button" class="rep-del">Remove</button><div class="fg"><label class="f"><span>Medicine *</span><select name="rx_med[]"><option value="">Not in inventory (type name below)</option>';
-    foreach ($meds as $m) { $h .= '<option value="' . $m['id'] . '"' . ((int) $r['mid'] === (int) $m['id'] ? ' selected' : '') . '>' . e($m['name'] . ' ' . $m['strength'] . ' ' . $m['form']) . '</option>'; }
+    foreach ($meds as $m) { $h .= '<option value="' . $m['id'] . '"' . ((int) $r['mid'] === (int) $m['id'] ? ' selected' : '') . '>' . e(medicine_label($m)) . '</option>'; }
     $h .= '</select></label><label class="f"><span>If not in inventory, medicine name</span><input name="rx_other[]" maxlength="150" value="' . e($r['mid'] ? '' : $r['name']) . '"></label>';
     $h .= '<label class="f"><span>Dosage *</span><input name="rx_dose[]" maxlength="60" placeholder="e.g. 500 mg" value="' . e($r['dose']) . '"></label><label class="f"><span>Frequency *</span><input name="rx_freq[]" maxlength="80" placeholder="e.g. every 6 hours" value="' . e($r['freq']) . '"></label>';
     $h .= '<label class="f"><span>Route</span><select name="rx_route[]">';
@@ -213,15 +218,16 @@ page_start('Consultation');
   <details><summary>Open amendment form</summary>
   <form method="post" class="mt" data-confirm="Save this amendment?"><?= csrf_field() ?><input type="hidden" name="visit" value="<?= $vid ?>"><input type="hidden" name="action" value="amend">
     <?= input_field('Reason for amendment *', 'amend_reason', '', 'text', 'required maxlength="255"') ?>
-    <?php foreach ($FIELDS as $k => $l) { echo textarea_field($l, $k, $vals[$k], 2); } ?>
+    <?php foreach ($FIELDS as $k => $l) { echo textarea_field($l, $k, $vals[$k], 2, $k === 'chief_complaint' ? 'required' : '', $consultFieldErrors[$k] ?? ''); } ?>
     <h3 class="fh">Diagnoses</h3><div data-repeater><div class="rep-list"><?php foreach ($dxRows as $d) { echo dx_row($d); } ?></div><template><?= dx_row() ?></template><button type="button" class="btn sec sm rep-add"><?= icon('plus', 14) ?> Add diagnosis</button></div>
     <div class="actions mt"><button class="btn">Save amendment</button></div></form></details></div>
   <?php endif; ?>
 <?php else: // editable draft ?>
   <form method="post"><?= csrf_field() ?><input type="hidden" name="visit" value="<?= $vid ?>">
   <div class="card"><h2>Consultation <span class="badge b-warn">Draft</span></h2>
+    <p class="hint">We only collect what we need to serve you. Your information stays private.</p>
     <p class="hint">Started <?= e(fmt_dt($c['started_at'])) ?>. All clinical decisions are yours — nothing is filled in automatically.</p>
-    <?php foreach ($FIELDS as $k => $l) { echo textarea_field($l, $k, $vals[$k], $k === 'chief_complaint' || $k === 'followup_instructions' ? 2 : 3); } ?>
+    <?php foreach ($FIELDS as $k => $l) { echo textarea_field($l, $k, $vals[$k], 3, $k === 'chief_complaint' ? 'required' : '', $consultFieldErrors[$k] ?? ''); } ?>
   </div>
   <div class="card"><h2>Diagnoses</h2><div data-repeater><div class="rep-list"><?php foreach ($dxRows as $d) { echo dx_row($d); } ?></div><template><?= dx_row() ?></template><button type="button" class="btn sec sm rep-add"><?= icon('plus', 14) ?> Add diagnosis</button></div></div>
   <div class="card"><h2>Prescription</h2><p class="hint">Medicines are deducted from inventory only when staff actually dispense them.</p><div data-repeater data-min="0"><div class="rep-list"><?php foreach ($rxRows as $r) { echo rx_row($meds, $r); } ?></div><template><?= rx_row($meds) ?></template><button type="button" class="btn sec sm rep-add"><?= icon('plus', 14) ?> Add medicine</button></div></div>

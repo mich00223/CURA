@@ -393,8 +393,7 @@ function temp_password(): string
 }
 function password_problem(string $pw): ?string
 {
-    if (strlen($pw) < 8) { return 'Password must be at least 8 characters.'; }
-    if (!preg_match('/[A-Za-z]/', $pw) || !preg_match('/\d/', $pw)) { return 'Password must contain at least one letter and one number.'; }
+    if (strlen($pw) < 8 || !preg_match('/[A-Za-z]/', $pw) || !preg_match('/\d/', $pw)) { return 'Password must be at least 8 characters and contain a letter and a number.'; }
     return null;
 }
 

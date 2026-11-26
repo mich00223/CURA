@@ -87,7 +87,7 @@ if ($tab === 'overview') {
     echo '</ul></div></div>';
 } elseif ($tab === 'edit' && ($canEdit || $canClin)) {
     $v = $pat;
-    echo '<div class="card"><h2>Edit patient information</h2><form method="post">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '">';
+    echo '<div class="card"><h2>Edit patient information</h2><p class="hint">We only collect what we need to serve you. Your information stays private.</p><form method="post">' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '">';
     if ($canEdit) {
         echo '<div class="fg">' . input_field('First name *', 'first_name', $v['first_name'], 'text', 'required') . input_field('Middle name', 'middle_name', $v['middle_name']) . input_field('Last name *', 'last_name', $v['last_name'], 'text', 'required') . input_field('Suffix', 'suffix', $v['suffix'])
             . input_field('Date of birth *', 'birth_date', $v['birth_date'], 'date', 'required') . select_field('Sex *', 'sex', ['male' => 'Male', 'female' => 'Female'], $v['sex'])

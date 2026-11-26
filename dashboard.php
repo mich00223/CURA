@@ -2,6 +2,10 @@
 require __DIR__ . '/includes/bootstrap.php';
 
 $u = require_login();
+if ($u['role'] === 'super_admin') {
+    require __DIR__ . '/dashboards/super_admin.php';
+    exit;
+}
 if ($u['role'] === 'resident') {
     redirect('my_appointments.php');
 }

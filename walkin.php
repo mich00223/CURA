@@ -28,9 +28,11 @@ if (!$pat) {
 $services = rows('SELECT id, name FROM health_services WHERE is_active = 1 ORDER BY name');
 ?>
 <div class="card"><h2>2. Walk-in details for <?= e(pname($pat)) ?> <span class="pill"><?= e($pat['patient_code']) ?></span></h2>
+<p class="hint">We only collect what we need to serve you. Your information stays private.</p>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="patient_id" value="<?= $pat['id'] ?>">
-  <div class="fg"><label class="f"><span>Service *</span><select name="service_id" required><option value="">Select…</option><?php foreach ($services as $s): ?><option value="<?= $s['id'] ?>" <?= (int) p('service_id') === (int) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option><?php endforeach; ?></select></label></div>
-  <?= textarea_field('Reason for visit *', 'reason', p('reason'), 3, 'required') ?>
+  <div class="fg"><?php $serviceOptions = ['' => 'Select a service…']; foreach ($services as $service) { $serviceOptions[$service['id']] = $service['name']; } ?>
+  <?= select_field('Service', 'service_id', $serviceOptions, p('service_id'), 'required') ?></div>
+  <?= textarea_field('Reason for visit', 'reason', p('reason'), 3) ?>
   <label class="check mt"><input type="checkbox" name="urgent" value="1"> <span><b>Urgent</b> — needs immediate staff attention</span></label>
   <div class="actions mt"><button class="btn lg">Add to queue</button><a class="btn sec lg" href="<?= url('walkin.php') ?>">Choose another patient</a></div>
 </form></div>

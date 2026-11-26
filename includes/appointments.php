@@ -55,7 +55,6 @@ function book_appointment(int $pid, int $sid, string $date, string $time, string
     $win = (int) setting('booking_window_days', 30);
     if ($date > date('Y-m-d', strtotime('+' . $win . ' days'))) { return ['ok' => false, 'msg' => 'Appointments can only be booked up to ' . $win . ' days ahead.']; }
     if (!preg_match('/^\d{2}:\d{2}$/', $time)) { return ['ok' => false, 'msg' => 'Please select a time slot.']; }
-    if (mb_strlen(trim($reason)) < 3) { return ['ok' => false, 'msg' => 'Please enter the reason for the visit.']; }
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -126,7 +125,7 @@ function register_walkin(int $pid, int $sid, string $reason, string $priority): 
 {
     $svc = row('SELECT id, assigned_user_id FROM health_services WHERE id = ? AND is_active = 1', [$sid]);
     if (!$svc) { return [false, 'Please choose an available service.']; }
-    if (mb_strlen(trim($reason)) < 3) { return [false, 'Please enter the reason for the visit.']; }
+
     $open = (int) val("SELECT COUNT(*) FROM appointments WHERE patient_id = ? AND appt_date = CURDATE() AND status IN ('pending','confirmed','checked_in','waiting','in_assessment','for_doctor','in_consultation')", [$pid]);
     if ($open > 0) { return [false, 'This patient already has an active appointment/visit today. Check them in from the appointment list or queue instead.']; }
     $pdo = db();

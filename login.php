@@ -45,15 +45,14 @@ if (is_post()) {
 public_start('Log in', true);
 ?>
 <div class="auth-card">
-<h2>Welcome back</h2><p class="sub">Log in to book appointments and view your health records.</p>
-<?php if ($err): ?><div class="alert a-error"><?= e($err) ?></div><?php endif; ?>
+<h2>Welcome <em>back</em></h2><p class="sub">Log in to book appointments and view your health records.</p>
 <form method="post" autocomplete="on">
   <?= csrf_field() ?>
   <div class="fg" style="grid-template-columns:1fr">
-    <?= input_field('Mobile number or email', 'identifier', $_POST['identifier'] ?? '', 'text', 'required autofocus placeholder="09XXXXXXXXX"') ?>
+    <?= input_field('Mobile number or email', 'identifier', $_POST['identifier'] ?? '', 'text', 'required autofocus autocomplete="username" placeholder="Mobile number or email"', false, $err) ?>
     <?= input_field('Password', 'password', '', 'password', 'required autocomplete="current-password"') ?>
   </div>
-  <button class="btn lg mt" style="width:100%;justify-content:center">Log in</button>
+  <button class="btn lg mt" type="submit" style="width:100%;justify-content:center">Log in</button>
 </form>
 </div>
 <div class="authlinks">

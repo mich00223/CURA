@@ -7,7 +7,7 @@ if (!$u) { unset($_SESSION['otp_mobile']); flash('info', 'Nothing to verify. Ple
 
 if (is_post()) {
     if (rate_limited('verify:' . ($_SERVER['REMOTE_ADDR'] ?? '0'), 30, 900)) {
-        flash('error', 'Too many attempts. Please wait a few minutes.');
+        $_SESSION['otp_error'] = 'Too many attempts. Please wait a few minutes.';
     } elseif (p('action') === 'resend') {
         $r = otp_issue($mobile, 'register');
         flash($r['ok'] ? 'success' : 'error', $r['msg']);
@@ -39,28 +39,37 @@ if (is_post()) {
                 flash('error', 'Could not complete registration. Please try again.');
             }
         } else {
-            flash('error', $r['msg']);
+            $_SESSION['otp_error'] = $r['msg'];
         }
     }
     redirect('verify.php');
 }
 $test = $_SESSION['test_otp'] ?? null;
+$otpError = $_SESSION['otp_error'] ?? '';
+unset($_SESSION['otp_error']);
 public_start('Verify mobile number');
 ?>
 <div class="auth-card">
-<h2>Verify your mobile number</h2>
+<h2>Verify your mobile <em>number</em></h2>
 <p class="sub">We sent a 6-digit code to <b><?= e(substr($mobile, 0, 4) . '•••••' . substr($mobile, -2)) ?></b>. It expires in <?= (int) env('OTP_TTL_MIN', 5) ?> minutes.</p>
 <?php if ($test && $test['mobile'] === $mobile && APP_ENV === 'local' && env('SMS_DRIVER') === 'test'): ?>
   <div class="alert a-warning test"><b>TEST MODE — no SMS was sent.</b><br>Your code is <b><?= e($test['code']) ?></b><br><span class="small">This appears only when APP_ENV=local and SMS_DRIVER=test.</span></div>
 <?php endif; ?>
-<form method="post">
+<form method="post" class="otp-form">
   <?= csrf_field() ?><input type="hidden" name="action" value="verify">
-  <?= input_field('Enter 6-digit code', 'code', '', 'text', 'required inputmode="numeric" maxlength="6" pattern="\d{6}" autocomplete="one-time-code" autofocus style="font-size:22px;letter-spacing:6px;text-align:center"') ?>
-  <button class="btn lg mt" style="width:100%;justify-content:center">Verify</button>
+  <div class="form-field<?= $otpError !== '' ? ' has-error' : '' ?>">
+    <label class="f-label" for="otp-digit-1">6-digit verification code</label>
+    <div class="otp-inputs">
+      <?php for ($i = 1; $i <= 6; $i++): ?><input class="otp-digit" id="otp-digit-<?= $i ?>" type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="<?= $i === 1 ? 'one-time-code' : 'off' ?>" aria-label="Code digit <?= $i ?>" required<?= $i === 1 ? ' autofocus' : '' ?>><?php endfor; ?>
+    </div>
+    <input type="hidden" name="code" value="" data-form-control>
+    <small class="field-error" id="otp-error" role="alert" aria-live="polite"><?= $otpError !== '' ? icon('alert-circle', 15) . '<span>' . e($otpError) . '</span>' : '' ?></small>
+  </div>
+  <button class="btn lg mt" type="submit" style="width:100%;justify-content:center">Verify</button>
 </form>
 <form method="post" class="mt center">
   <?= csrf_field() ?><input type="hidden" name="action" value="resend">
-  <button class="btn sec sm" id="resendBtn">Resend code</button><span class="muted small" id="cooldown" data-left="<?= otp_cooldown_left($mobile, 'register') ?>"></span>
+  <button class="btn sec sm" type="submit" id="resendBtn">Resend code</button><span class="muted small" id="cooldown" data-left="<?= otp_cooldown_left($mobile, 'register') ?>"></span>
 </form>
 </div>
 <div class="authlinks"><a href="<?= url('login.php') ?>">Back to login</a><a href="<?= url('register.php') ?>">Use a different number</a></div>

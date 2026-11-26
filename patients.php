@@ -4,22 +4,26 @@ $u = require_perm('patients.view');
 $canEdit = can('patients.edit');
 $showNew = $canEdit && g('new') === '1';
 $err = [];
+$fieldErrors = [];
 if ($canEdit && is_post() && p('action') === 'create') {
-    $first = p('first_name'); $last = p('last_name'); $dob = p('birth_date'); $sex = p('sex'); $mobile = p('mobile') !== '' ? norm_mobile(p('mobile')) : null;
+    $name = preg_split('/\s+/u', trim(p('full_name')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $first = array_shift($name) ?? ''; $last = implode(' ', $name);
+    $dob = p('birth_date'); $sex = p('sex'); $mobile = p('mobile') !== '' ? norm_mobile(p('mobile')) : null;
+    $purok = p('purok') === '__other__' ? trim(p('purok_other')) : p('purok');
     $d = DateTime::createFromFormat('Y-m-d', $dob);
-    if ($first === '' || $last === '') { $err[] = 'First and last name are required.'; }
-    if (!$d || $d->format('Y-m-d') !== $dob || $dob > date('Y-m-d')) { $err[] = 'Enter a valid date of birth.'; }
-    if (!in_array($sex, ['male', 'female'], true)) { $err[] = 'Select the sex.'; }
-    if (p('mobile') !== '' && !$mobile) { $err[] = 'Mobile number is not valid.'; }
-    if (p('address') === '' || p('barangay') === '') { $err[] = 'Address and barangay are required.'; }
-    if (p('email') !== '' && !filter_var(p('email'), FILTER_VALIDATE_EMAIL)) { $err[] = 'Email is not valid.'; }
-    if (!$err) {
+    if ($first === '' || $last === '') { $fieldErrors['full_name'] = 'Enter the patient’s full name.'; }
+    if (!$d || $d->format('Y-m-d') !== $dob || $dob > date('Y-m-d')) { $fieldErrors['birth_date'] = 'Enter a valid date of birth.'; }
+    if (!in_array($sex, ['male', 'female'], true)) { $fieldErrors['sex'] = 'Choose an option to continue.'; }
+    if ($purok === '') { $fieldErrors[p('purok') === '__other__' ? 'purok_other' : 'purok'] = 'Choose or enter a purok.'; }
+    if (p('mobile') !== '' && !$mobile) { $fieldErrors['mobile'] = 'Enter a valid Philippine mobile number.'; }
+    if (p('consent') !== '1') { $fieldErrors['consent'] = 'Confirm that the patient has agreed to the privacy notice.'; }
+    if (!$fieldErrors) {
         $dup = row('SELECT id, patient_code FROM patients WHERE first_name = ? AND last_name = ? AND birth_date = ? LIMIT 1', [$first, $last, $dob]);
         if ($dup && p('force') !== '1') { $err[] = 'A patient with the same name and birth date already exists (' . $dup['patient_code'] . '). Please open the existing record instead of creating a duplicate.'; $dupId = $dup['id']; }
     }
-    if (!$err) {
+    if (!$err && !$fieldErrors) {
         q('INSERT INTO patients (first_name, middle_name, last_name, suffix, birth_date, sex, mobile, email, address, purok, barangay, civil_status, emergency_name, emergency_mobile, emergency_relation, consent_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)',
-            [$first, p('middle_name') ?: null, $last, p('suffix') ?: null, $dob, $sex, $mobile, p('email') ?: null, p('address'), p('purok') ?: null, p('barangay'), p('civil_status') ?: null, p('emergency_name') ?: null, preg_replace('/[^0-9+]/', '', p('emergency_mobile')) ?: null, p('emergency_relation') ?: null, $u['id']]);
+            [$first, null, $last, null, $dob, $sex, $mobile, null, '', $purok, (string) setting('center_barangay', ''), null, null, null, null, $u['id']]);
         $pid = (int) db()->lastInsertId();
         q('UPDATE patients SET patient_code = ? WHERE id = ?', [new_patient_code($pid), $pid]);
         audit('patient_created', 'patient', $pid, 'Staff-registered (walk-in/assisted); consent obtained at the counter');
@@ -33,20 +37,26 @@ $w = ['p.is_active = 1']; $pr = [];
 if ($qs !== '') { $l = '%' . $qs . '%'; $w[] = "(p.patient_code LIKE ? OR p.mobile LIKE ? OR CONCAT(p.first_name,' ',p.last_name) LIKE ? OR CONCAT(p.last_name,' ',p.first_name) LIKE ?)"; array_push($pr, $l, $l, $l, $l); }
 $list = rows("SELECT p.*, (SELECT MAX(appt_date) FROM appointments a WHERE a.patient_id = p.id AND a.status = 'completed') AS last_visit FROM patients p WHERE " . implode(' AND ', $w) . ' ORDER BY p.last_name, p.first_name LIMIT 100', $pr);
 page_start('Patients');
-foreach ($err as $m) { echo '<div class="alert a-error">' . e($m) . (isset($dupId) ? ' <a href="' . url('patient.php?id=' . $dupId) . '">Open existing record</a>' : '') . '</div>'; }
+foreach ($err as $m) { echo '<div class="alert a-error" role="alert">' . e($m) . (isset($dupId) ? ' <a href="' . url('patient.php?id=' . $dupId) . '">Open existing record</a>' : '') . '</div>'; }
 if ($showNew):
     $v = $_POST; ?>
 <div class="card"><h2>Register a patient (assisted / walk-in)</h2>
-<p class="muted small">Use this only after searching and confirming the person has no record. Residents with a phone can register themselves online; their record will be linked automatically if the name and birth date match.</p>
+<p class="hint">Use this after searching and confirming there is no existing record. We only collect what we need to serve you. Your information stays private.</p>
 <form method="post" action="<?= url('patients.php?new=1' . (g('next') ? '&next=' . urlencode(g('next')) : '')) ?>"><?= csrf_field() ?><input type="hidden" name="action" value="create">
 <div class="fg">
-<?= input_field('First name *', 'first_name', $v['first_name'] ?? '', 'text', 'required') ?><?= input_field('Middle name', 'middle_name', $v['middle_name'] ?? '') ?><?= input_field('Last name *', 'last_name', $v['last_name'] ?? '', 'text', 'required') ?><?= input_field('Suffix', 'suffix', $v['suffix'] ?? '', 'text', 'maxlength="10"') ?>
-<?= input_field('Date of birth *', 'birth_date', $v['birth_date'] ?? '', 'date', 'required max="' . date('Y-m-d') . '"') ?><?= select_field('Sex *', 'sex', ['' => 'Select…', 'male' => 'Male', 'female' => 'Female'], $v['sex'] ?? '', 'required') ?>
-<?= select_field('Civil status', 'civil_status', ['' => '—', 'single' => 'Single', 'married' => 'Married', 'widowed' => 'Widowed', 'separated' => 'Separated', 'live_in' => 'Live-in'], $v['civil_status'] ?? '') ?>
-<?= input_field('Mobile number', 'mobile', $v['mobile'] ?? '', 'tel') ?><?= input_field('Email', 'email', $v['email'] ?? '', 'email') ?>
-<div class="span2"><?= input_field('Address *', 'address', $v['address'] ?? '', 'text', 'required') ?></div><?= input_field('Purok / Sitio', 'purok', $v['purok'] ?? '') ?><?= input_field('Barangay *', 'barangay', $v['barangay'] ?? setting('center_barangay', ''), 'text', 'required') ?>
-<?= input_field('Emergency contact name', 'emergency_name', $v['emergency_name'] ?? '') ?><?= input_field('Emergency contact number', 'emergency_mobile', $v['emergency_mobile'] ?? '') ?><?= input_field('Relationship', 'emergency_relation', $v['emergency_relation'] ?? '') ?>
-</div><div class="actions mt"><button class="btn">Save patient</button><a class="btn sec" href="<?= url('patients.php') ?>">Cancel</a></div></form></div>
+<?= input_field('Full name', 'full_name', $v['full_name'] ?? '', 'text', 'required maxlength="160" autocomplete="name"', false, $fieldErrors['full_name'] ?? '') ?>
+<?= input_field('Birthdate', 'birth_date', $v['birth_date'] ?? '', 'date', 'required max="' . date('Y-m-d') . '"', false, $fieldErrors['birth_date'] ?? '') ?>
+<?= select_field('Sex', 'sex', ['' => 'Choose', 'male' => 'Male', 'female' => 'Female'], $v['sex'] ?? '', 'required', false, $fieldErrors['sex'] ?? '') ?>
+<?= select_field('Purok', 'purok', purok_options(), $v['purok'] ?? '', 'required', false, $fieldErrors['purok'] ?? '') ?>
+<div data-purok-other<?= (($v['purok'] ?? '') === '__other__') ? '' : ' hidden' ?>><?= input_field('Enter the purok', 'purok_other', $v['purok_other'] ?? '', 'text', 'maxlength="80"', false, $fieldErrors['purok_other'] ?? '') ?></div>
+<?= input_field('Mobile number', 'mobile', $v['mobile'] ?? '', 'tel', 'autocomplete="tel-national" inputmode="tel"', false, $fieldErrors['mobile'] ?? '') ?>
+</div>
+<div class="consent-field<?= !empty($fieldErrors['consent']) ? ' has-error' : '' ?>">
+<label class="check mt"><input type="checkbox" name="consent" value="1" required aria-describedby="walkin-consent-error" aria-invalid="<?= !empty($fieldErrors['consent']) ? 'true' : 'false' ?>"<?= !empty($v['consent']) ? ' checked' : '' ?>>
+<span>The patient has reviewed the <a href="<?= url('privacy.php') ?>" target="_blank" rel="noopener">Privacy Notice</a> and agreed to the use of their information under the Data Privacy Act of 2012 (RA 10173).</span></label>
+<small class="field-error" id="walkin-consent-error" role="alert" aria-live="polite"><?= !empty($fieldErrors['consent']) ? icon('alert-circle', 15) . '<span>' . e($fieldErrors['consent']) . '</span>' : '' ?></small>
+</div>
+<div class="actions mt"><button class="btn">Save patient</button><a class="btn sec" href="<?= url('patients.php') ?>">Cancel</a></div></form></div>
 <?php endif; ?>
 <div class="card"><form class="filters" method="get"><?= input_field('Search by patient ID, full name or mobile number', 'q', $qs, 'text', 'autofocus') ?><button class="btn"><?= icon('search', 16) ?> Search</button>
 <?php if ($canEdit): ?><a class="btn sec" style="margin-left:auto" href="<?= url('patients.php?new=1') ?>"><?= icon('plus', 16) ?> Register new patient</a><?php endif; ?></form>

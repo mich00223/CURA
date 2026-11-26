@@ -15,6 +15,7 @@ if (is_post()) {
     flash('error', $res['msg']);
 }
 $win = (int) setting('booking_window_days', 30);
+$rescheduleDate = is_post() ? p('date') : g('date', max(date('Y-m-d'), $a['appt_date']));
 page_start('Reschedule Appointment');
 ?>
 <div class="card"><h2>Reschedule <?= e($a['appt_code']) ?></h2>
@@ -22,8 +23,9 @@ page_start('Reschedule Appointment');
 <?php if ($a['resched_note']): ?><p class="muted">Resident's note: <?= e($a['resched_note']) ?></p><?php endif; ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $a['id'] ?>">
   <input type="hidden" id="service" value="<?= (int) $a['service_id'] ?>">
-  <div class="fg"><label class="f"><span>New date *</span><input type="date" name="date" id="date" required min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime("+$win days")) ?>" value="<?= e(p('date')) ?>"></label></div>
-  <h3 class="fh">Available time slots</h3><div id="slots" class="slots"><span class="muted">Pick a date.</span></div>
+  <div class="fg"><?= input_field('New date', 'date', $rescheduleDate, 'date', 'id="date" required min="' . date('Y-m-d') . '" max="' . date('Y-m-d', strtotime("+$win days")) . '"') ?></div>
+  <h3 class="fh">Available time slots</h3><div id="slots" class="slots" aria-describedby="time-slot-error"><span class="muted">Pick a date.</span></div>
+  <small class="field-error" id="time-slot-error" role="alert" aria-live="polite"></small>
   <div class="actions mt"><button class="btn">Save new schedule</button><a class="btn sec" href="<?= url('appointments.php') ?>">Back</a></div>
 </form></div>
 <?php page_end();

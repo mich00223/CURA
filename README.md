@@ -4,15 +4,15 @@ PHP + MySQL (XAMPP) web application. Residents register with a mobile OTP, book 
 Staff (Super Admin, Doctor, Nurse/Midwife, Health Worker/Receptionist) run the queue, vitals, consultations,
 prescriptions, dispensing, inventory and reports — all in one connected database.
 
-> **Honest status:** every file was written and statically checked (bracket balance, undefined function calls),
-> but the build environment had **no PHP or MySQL**, so the application has **not been executed end-to-end**.
-> Please follow section 9 (Testing) on your own XAMPP and report any error message you see — it will be fixed quickly.
+> **Testing status:** the shared staff layout and Super Admin dashboard pass PHP/JavaScript syntax checks.
+> The dashboard demo dataset was imported and rendered against a temporary MariaDB database.
+> The complete application has not been browser-tested through an authenticated XAMPP session; follow section 9 (Testing) for the remaining workflow checks.
 > Not included: file attachments upload, PDF generation (use *Print → Save as PDF*; CSV opens in Excel),
 > in-app database *restore* (import the backup in phpMyAdmin).
 
 ---
 ## 1. Requirements
-XAMPP with **PHP 8.1+** (current XAMPP is fine), Apache, MySQL/MariaDB. Extensions `pdo_mysql`, `mbstring` (default on); `curl` only for real SMS.
+XAMPP with **PHP 8.2+**, Apache, MySQL/MariaDB. Extensions `pdo_mysql`, `mbstring` (default on); `curl` only for real SMS.
 
 ## 2. Install (step by step)
 1. **Extract** `Cura_Full_System.zip`. You get a folder named `cura`.
@@ -20,12 +20,13 @@ XAMPP with **PHP 8.1+** (current XAMPP is fine), Apache, MySQL/MariaDB. Extensio
 3. Open **XAMPP Control Panel** → click **Start** for **Apache** and **MySQL**.
 4. Open **http://localhost/phpmyadmin** → *Import* tab → choose `C:\xampp\htdocs\cura\database\cura.sql` → **Import**.
    (The file creates the database `cura` and all tables. It does not delete existing data.)
+   For a local dashboard preview, import `database\dashboard_demo.sql` into the same `cura` database after the schema. It adds 30 synthetic patients, 50 appointments, visit history, and 12 medicines (20 medicines total). **Never import this demo dataset into a production or real-patient database.**
 5. In `C:\xampp\htdocs\cura\`, **copy `.env.example` and rename the copy to `.env`**
    (Windows tip: enable *View → File name extensions*; the name must be exactly `.env`).
 6. Open `.env` in VS Code and set:
    - `SETUP_KEY=` any secret phrase of 8+ characters (you will type it once to create the Super Admin)
    - Keep `APP_ENV=local`, `SMS_DRIVER=test` for testing. Database defaults already match XAMPP (`root`, empty password).
-7. Open **http://localhost/cura/check.php** – all lines should show ✅.
+7. Open **http://localhost/cura/check.php** – all checks should pass.
 8. Open **http://localhost/cura/setup.php** → enter the setup key, your name, email and **your own password** → *Create Super Admin*. (This page locks itself afterwards. There is no default password.)
 9. Open **http://localhost/cura/** (home page) → *Log in* with the email and password you just set.
 
@@ -33,6 +34,13 @@ XAMPP with **PHP 8.1+** (current XAMPP is fine), Apache, MySQL/MariaDB. Extensio
 - **Super Admin → User Accounts**: create Doctor / Nurse / Receptionist accounts. A temporary password is shown **once**; the staff member must change it at first login.
 - Quick testing: log in as Super Admin, open **http://localhost/cura/seed_demo.php** (works only when `APP_ENV=local`) to create a demo doctor, nurse, receptionist and resident with random passwords shown once.
 - **Residents** register themselves at `/register.php` (cannot choose a staff role).
+
+## 3a. Shared cinematic interface (Part 1)
+- The shared indigo/violet glass design is in `assets\css\cinematic.css` and applies through the common layout to staff pages, sign-in, resident registration, OTP verification, and password reset.
+- Chart.js and the Plus Jakarta Sans / Instrument Serif font files are bundled under `assets\js\vendor`, `assets\fonts`, and `assets\licenses`; no CDN is needed for the interface or dashboard charts.
+- No extra packages or build step are needed. Reload with **Ctrl+F5** after copying the updated files into `C:\xampp\htdocs\cura\`.
+- On staff pages, the sidebar collapse button, mobile menu, theme selector, English/Filipino/Bisaya/Chavacano navigation selector, patient search, and **Ctrl+K** command palette are interactive. Theme, locale, and desktop sidebar preferences are saved in the current browser.
+- Login, registration, OTP, and password reset still use the existing server-validated PHP forms, session protections, CSRF fields, and local test-SMS settings.
 
 ## 4. SMS / OTP configuration
 Settings live in `.env` (never in public files).
@@ -76,7 +84,7 @@ Edge cases handled: forgot password (SMS OTP), resident without email, double bo
 Privacy notice page, consent recorded at registration, minimum data, role-based access, medical-record access logged (`audit_logs`), SMS without medical data, auto logout, SQL backup for the admin. Retention period: set it with your barangay/LGU policy; deactivated accounts keep records for legal retention.
 
 ## 9. Testing checklist (do in order)
-1. `check.php` all ✅ → `setup.php` creates Super Admin → login works; wrong password shows an error; 5 wrong passwords lock for 15 min.
+1. `check.php` passes → `setup.php` creates Super Admin → login works; wrong password shows an error; 5 wrong passwords lock for 15 min.
 2. Super Admin → *User Accounts*: create a Doctor and a Nurse (and a Receptionist). Log in as each with the temporary password → forced to change it.
 3. Log out. *Register* a resident (use `09171234567`) → OTP shown on screen (test mode) → verify → login. Try: wrong OTP, expired OTP (wait 5 min), same mobile again (blocked), resend before 60 s (blocked).
 4. Resident → *Book Appointment* (pick a weekday date) → submit. Appears under *Pending* for Receptionist/Admin (Appointments page + bell notification).
