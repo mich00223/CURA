@@ -70,6 +70,7 @@
     var control = label.querySelector('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]), select, textarea');
     if (!control) return;
 
+    if (!control.id) control.id = 'cura-raw-' + Math.random().toString(36).slice(2);
     label.classList.add('raw-form-field');
     label.classList.add('form-field');
     var title = Array.prototype.find.call(label.children, function (child) {
@@ -78,13 +79,19 @@
     if (title) {
       title.textContent = title.textContent.replace(/\s*\*+\s*/g, ' ').trim();
       title.classList.add('f-label');
+      title.id = control.id + '-label';
+      title.htmlFor = control.id;
     }
     if (title && !control.required && !title.querySelector('.field-optional')) {
+      title.appendChild(document.createTextNode(' '));
       var optional = document.createElement('small');
       optional.className = 'field-optional';
       optional.textContent = 'Optional';
       title.appendChild(optional);
     }
+    if (control.matches('input,textarea') && control.type !== 'date' && !control.hasAttribute('placeholder')) control.placeholder = ' ';
+    if (control.matches('select') || /^(date|time|datetime-local|month|week)$/.test(control.type)) label.classList.add('is-fixed-label');
+    if (control.value && String(control.value).trim() !== '') label.classList.add('is-floating');
 
     var wrap = document.createElement('span');
     wrap.className = 'field-control';
@@ -131,6 +138,8 @@
   function messageFor(control) {
     var value = control.value.trim();
     if (control.validity.valueMissing) return 'Please complete this field.';
+    if (control.matches('select[data-custom-required="true"]') && !value) return 'Please complete this field.';
+    if (control.matches('[data-date-picker]') && control.validity.customError) return control.validationMessage;
     if (control.validity.typeMismatch && control.type === 'email') return 'Enter a valid email address.';
     if (control.matches('[data-ph-phone]') && value && !/^(?:09\d{9}|\+639\d{9}|9\d{9})$/.test(value)) return 'Enter a valid Philippine mobile number.';
     if (control.type === 'password' && (control.validity.tooShort || control.validity.patternMismatch)) return 'Password must be at least 8 characters and contain a letter and a number.';
@@ -152,13 +161,20 @@
       control.setCustomValidity(mobile && !/^(?:09\d{9}|\+639\d{9}|9\d{9})$/.test(mobile) ? 'Enter a valid Philippine mobile number.' : '');
     }
     var valid = control.checkValidity();
+    if (control.matches('select[data-custom-required="true"]') && !control.value) valid = false;
     var invalid = showError && !valid;
     field.classList.toggle('has-error', invalid);
     field.classList.toggle('is-invalid', invalid);
     field.classList.toggle('is-valid', valid && filled);
     control.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+    var proxy = field.querySelector('.select-trigger');
+    if (proxy) proxy.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+    var group = field.querySelector('.segmented-control');
+    if (group) group.setAttribute('aria-invalid', invalid ? 'true' : 'false');
     var error = field.querySelector('.field-error');
     if (error) {
+      if (proxy) addDescription(proxy, error.id);
+      if (group) addDescription(group, error.id);
       error.replaceChildren();
       if (invalid) {
         error.appendChild(svg('alert', 15));
@@ -262,6 +278,7 @@
     var method = (form.method || 'get').toLowerCase();
     if (method === 'post') form.noValidate = true;
     form.querySelectorAll('label.f').forEach(enhanceRawField);
+    if (window.CURAFormWidgets) window.CURAFormWidgets.initializeForm(form);
 
     var purokSelect = form.querySelector('select[name="purok"]');
     var otherPurok = form.querySelector('[data-purok-other] input[name="purok_other"]');
@@ -282,16 +299,18 @@
       purokSelect.addEventListener('change', syncOtherPurok);
     }
 
-    var controls = Array.prototype.slice.call(form.querySelectorAll('input,select,textarea')).filter(function (control) {
+    var getControls = function () { return Array.prototype.slice.call(form.querySelectorAll('input,select,textarea')).filter(function (control) {
       return !/^(hidden|submit|button|reset|image|file)$/.test(control.type || '') && !control.disabled;
-    });
+    }); };
+    var controls = getControls();
     controls.forEach(function (control) {
       control.setAttribute('data-form-control', '');
       if (control.type === 'password') initPassword(control);
       var field = control.closest('.form-field,.raw-form-field,.f');
       if (field) {
         var title = field.querySelector('.f-label');
-        if (title && !control.required && !title.querySelector('.field-optional')) {
+        var requiredControl = control.required || control.dataset.customRequired === 'true';
+        if (title && !requiredControl && !title.querySelector('.field-optional')) {
           var optional = document.createElement('small');
           optional.className = 'field-optional';
           optional.textContent = 'Optional';
@@ -311,6 +330,11 @@
         if (serverError) {
           field.classList.add('has-error');
           control.setAttribute('aria-invalid', 'true');
+          var serverProxy = field.querySelector('.select-trigger,.segmented-control');
+          if (serverProxy) {
+            serverProxy.setAttribute('aria-invalid', 'true');
+            addDescription(serverProxy, error.id);
+          }
           if (error) {
             error.replaceChildren(svg('alert', 15));
             var serverText = document.createElement('span');
@@ -319,7 +343,7 @@
           }
         }
       }
-
+      if (!serverError) updateField(control, false);
     });
 
     form.addEventListener('focusin', function (event) {
@@ -388,9 +412,12 @@
           return;
         }
         var valid = true;
-        controls.forEach(function (control) {
-          if (control.matches('[data-ph-phone]') && /^9\d{9}$/.test(control.value)) {
-            control.value = '+63' + control.value;
+        getControls().forEach(function (control) {
+          if (control.matches('[data-ph-phone]')) {
+            var phoneDigits = control.value.replace(/\D/g, '');
+            if (/^(?:09|9)\d{9}$/.test(phoneDigits)) {
+              control.value = '+63' + phoneDigits.replace(/^0/, '');
+            }
           }
           control.dataset.touched = 'true';
           if (!updateField(control, true)) valid = false;
@@ -441,7 +468,12 @@
         if (!valid) {
           event.preventDefault();
           var firstInvalid = form.querySelector('[aria-invalid="true"], input[type="checkbox"][required]:not(:checked)');
-          if (firstInvalid) firstInvalid.focus();
+          if (firstInvalid) {
+            if (firstInvalid.matches('select.select-native')) {
+              var selectProxy = firstInvalid.closest('.form-field').querySelector('.select-trigger,.segmented-option');
+              if (selectProxy) selectProxy.focus();
+            } else firstInvalid.focus();
+          }
           else if (form.querySelector('#time-slot-error')) {
             var dateInput = form.querySelector('#date');
             if (dateInput) dateInput.focus();
@@ -482,7 +514,14 @@
             var control = label.querySelector('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]), select, textarea');
             enhanceRawField(label);
             if (control && control.type === 'password') initPassword(control);
+            if (control && window.CURAFormWidgets) window.CURAFormWidgets.initializeControl(control);
           });
+          if (window.CURAFormWidgets) {
+            if (node.matches('select,input[type="date"]')) window.CURAFormWidgets.initializeControl(node);
+            node.querySelectorAll('select,input[type="date"]').forEach(function (control) {
+              window.CURAFormWidgets.initializeControl(control);
+            });
+          }
         });
       });
     });
@@ -522,7 +561,8 @@
 
   document.querySelectorAll('input[data-ph-phone], input[name="mobile"][type="tel"]').forEach(function (input) {
     input.addEventListener('input', function () {
-      input.value = input.value.replace(/[^\d+]/g, '').slice(0, 13);
+      var digits = input.value.replace(/\D/g, '').slice(0, 11);
+      input.value = digits.length === 11 && digits.indexOf('09') === 0 ? digits.slice(1) : digits;
     });
   });
 

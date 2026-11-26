@@ -63,7 +63,7 @@ $continueLabel = $u ? ($u['role'] === 'resident' ? 'Book an appointment' : 'Open
 <body class="public-page" data-base="<?= e(BASE_PATH) ?>">
 <div class="cura-atmosphere" aria-hidden="true"><span><?= icon('plus', 48) ?></span><span><?= icon('pill', 42) ?></span><span><?= icon('heart', 54) ?></span><span><?= icon('hexagon', 52) ?></span><span><?= icon('plus', 34) ?></span></div>
 <header class="public-header">
-  <a class="brand" href="<?= url('index.php') ?>"><img src="<?= url('assets/images/logo.svg') ?>" width="34" height="34" alt=""><span>CURA<small><?= e($center) ?></small></span></a>
+  <a class="brand" href="<?= url('index.php') ?>" aria-label="CURA home"><img class="cura-logo cura-logo-full cura-logo-dark" src="<?= url('assets/images/cura-logo-dark.svg') ?>" width="168" height="60" alt="CURA — Community Unified Records & Appointments"><img class="cura-logo cura-logo-full cura-logo-light" src="<?= url('assets/images/cura-logo-light.svg') ?>" width="168" height="60" alt="CURA — Community Unified Records & Appointments"></a>
   <nav aria-label="Main navigation">
     <a href="#services">Services</a>
     <a href="#hours">Clinic hours</a>

@@ -68,7 +68,7 @@ public_start('Create account', true);
 <div class="auth-card auth-card-wide">
 <h2>Create your resident <em>account</em></h2><p class="sub">Provide your details once. We will verify your mobile number with a 6-digit code (OTP).</p>
 <?php if ($formError !== ''): ?><div class="alert a-error" role="alert"><?= e($formError) ?></div><?php endif; ?>
-<p class="hint">You can add your full address and other profile details later. We only collect what we need to serve you. Your information stays private.</p>
+<p class="privacy-hint"><?= icon('lock', 15) ?><span>We only collect what we need. Your information stays private.</span></p>
 <form method="post" autocomplete="on">
   <?= csrf_field() ?>
   <div class="fg">
@@ -86,7 +86,7 @@ public_start('Create account', true);
       <span>I have read the <a href="<?= url('privacy.php') ?>" target="_blank" rel="noopener">Privacy Notice</a> and consent to the use of my information under the Data Privacy Act of 2012 (RA 10173).</span></label>
     <small class="field-error" id="consent-error" role="alert" aria-live="polite"><?= !empty($fieldErrors['consent']) ? icon('alert-circle', 15) . '<span>' . e($fieldErrors['consent']) . '</span>' : '' ?></small>
   </div>
-  <button class="btn lg mt">Register and send OTP</button>
+  <div class="form-submit-sticky"><button class="btn lg" type="submit">Register and send OTP</button></div>
 </form>
 </div>
 <div class="authlinks"><span>Already registered? <a href="<?= url('login.php') ?>">Log in</a></span></div>

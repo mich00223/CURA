@@ -127,7 +127,7 @@ function page_start(string $title, array $opts = []): void
         echo '<link rel="stylesheet" href="' . e(url('assets/css/admin-dashboard.css')) . '?v=1">';
     }
     echo '<link rel="stylesheet" href="' . e(url('assets/css/cinematic.css')) . '?v=5">';
-    echo '<link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=3">';
+    echo '<link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=5">';
     echo '</head>';
     echo '<body class="staff-page" data-base="' . e(BASE_PATH) . '" data-csrf="' . e(csrf_token()) . '">';
     echo '<div class="cura-atmosphere" aria-hidden="true"><span>' . icon('plus', 48) . '</span><span>' . icon('pill', 42) . '</span><span>' . icon('heart', 54) . '</span><span>' . icon('hexagon', 52) . '</span><span>' . icon('plus', 34) . '</span></div>';
@@ -165,7 +165,7 @@ function page_start(string $title, array $opts = []): void
 
 function page_end(): void
 {
-    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=6"></script><script src="' . e(url('assets/js/forms.js')) . '?v=3"></script></body></html>';
+    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=6"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=2"></script><script src="' . e(url('assets/js/forms.js')) . '?v=5"></script></body></html>';
 }
 
 function public_start(string $title, bool $showLinks = false): void
@@ -173,12 +173,12 @@ function public_start(string $title, bool $showLinks = false): void
     $center = setting('center_name', 'Barangay Health Center');
     $authPage = in_array($title, ['Log in', 'Create account', 'Verify mobile number', 'Forgot password', 'Reset password'], true);
     echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
-    echo '<title>' . e($title) . ' · CURA</title><link rel="icon" type="image/svg+xml" href="' . e(url('assets/images/cura-icon.svg')) . '"><link rel="stylesheet" href="' . e(url('assets/css/cura.css')) . '?v=6"><link rel="stylesheet" href="' . e(url('assets/css/cinematic.css')) . '?v=5"><link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=3"></head>';
+    echo '<title>' . e($title) . ' · CURA</title><link rel="icon" type="image/svg+xml" href="' . e(url('assets/images/cura-icon.svg')) . '"><link rel="stylesheet" href="' . e(url('assets/css/cura.css')) . '?v=6"><link rel="stylesheet" href="' . e(url('assets/css/cinematic.css')) . '?v=5"><link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=5"></head>';
     echo '<body class="' . ($authPage ? 'auth-page' : 'public-page') . '" data-base="' . e(BASE_PATH) . '" data-csrf="' . e(csrf_token()) . '"><div class="cura-atmosphere" aria-hidden="true"><span>' . icon('plus', 48) . '</span><span>' . icon('pill', 42) . '</span><span>' . icon('heart', 54) . '</span><span>' . icon('hexagon', 52) . '</span><span>' . icon('plus', 34) . '</span></div><header class="public-header"><a class="brand" href="' . e(url('index.php')) . '">';
     if ($authPage) {
         echo '<img class="cura-logo cura-logo-full cura-logo-dark" src="' . e(url('assets/images/cura-logo-dark.svg')) . '" alt="CURA — Community Unified Records & Appointments" width="168" height="60"><img class="cura-logo cura-logo-full cura-logo-light" src="' . e(url('assets/images/cura-logo-light.svg')) . '" alt="CURA — Community Unified Records & Appointments" width="168" height="60">';
     } else {
-        echo '<img src="' . e(url('assets/images/logo.svg')) . '" alt="" width="34" height="34"><span>CURA<small>' . e($center) . '</small></span>';
+        echo '<img class="cura-logo cura-logo-full cura-logo-dark" src="' . e(url('assets/images/cura-logo-dark.svg')) . '" alt="CURA — Community Unified Records & Appointments" width="168" height="60"><img class="cura-logo cura-logo-full cura-logo-light" src="' . e(url('assets/images/cura-logo-light.svg')) . '" alt="CURA — Community Unified Records & Appointments" width="168" height="60">';
     }
     echo '</a>';
     if ($showLinks) {
@@ -193,7 +193,7 @@ function public_start(string $title, bool $showLinks = false): void
 
 function public_end(): void
 {
-    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=6"></script><script src="' . e(url('assets/js/forms.js')) . '?v=3"></script></body></html>';
+    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=6"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=2"></script><script src="' . e(url('assets/js/forms.js')) . '?v=5"></script></body></html>';
 }
 
 function kpi(string $label, $value, string $ic = 'activity', string $sub = '', string $tone = ''): string
@@ -216,7 +216,7 @@ function form_field_icon(string $name): string
 function form_field_label(string $label, bool $required, string $id): string
 {
     $label = trim(preg_replace('/\s*\*+\s*/u', ' ', $label));
-    return '<label class="f-label" for="' . e($id) . '"><span>' . e($label) . '</span>' . ($required ? '' : '<small class="field-optional">Optional</small>') . '</label>';
+    return '<label class="f-label" id="' . e($id) . '-label" for="' . e($id) . '"><span>' . e($label) . '</span>' . ($required ? '' : ' <small class="field-optional">Optional</small>') . '</label>';
 }
 
 function input_field(string $label, string $name, $value = '', string $type = 'text', string $attr = '', bool $req = false, string $error = ''): string
@@ -232,22 +232,36 @@ function input_field(string $label, string $name, $value = '', string $type = 't
     $isPassword = $type === 'password';
     $isPhone = $type === 'tel' && in_array($name, ['mobile', 'emergency_mobile'], true);
     $isStrength = $isPassword && !in_array($name, ['password2', 'new2'], true) && strpos($attr, 'autocomplete="new-password"') !== false;
+    if ($isPhone && is_string($value) && preg_match('/^(?:\+?63|0)?(9\d{9})$/', preg_replace('/[\s-]/', '', $value), $phoneMatch)) {
+        $value = $phoneMatch[1];
+    }
     if ($isPhone) {
-        $attr = preg_replace('/\bplaceholder="[^"]*"/i', 'placeholder="9XXXXXXXXX"', $attr);
-        if (!preg_match('/\bmaxlength\s*=/i', $attr)) { $attr .= ' maxlength="13"'; }
+        $attr = preg_replace('/\bplaceholder="[^"]*"/i', '', $attr);
+        if (!preg_match('/\bmaxlength\s*=/i', $attr)) { $attr .= ' maxlength="11"'; }
+        if (!preg_match('/\binputmode\s*=/i', $attr)) { $attr .= ' inputmode="tel"'; }
     }
     if ($isPassword && strpos($attr, 'autocomplete="new-password"') !== false && !preg_match('/\bpattern\s*=/i', $attr)) {
         $attr .= ' pattern="(?=.*[A-Za-z])(?=.*[0-9]).+"';
     }
-    $placeholder = preg_match('/\bplaceholder\s*=/i', $attr) ? '' : ' placeholder=" "';
+    $placeholderValue = '';
+    if (!$isPhone && preg_match('/\bplaceholder="([^"]*)"/i', $attr, $placeholderMatch)) {
+        $placeholderValue = $placeholderMatch[1];
+    }
+    $attr = preg_replace('/\s*\bplaceholder="[^"]*"/i', '', $attr);
+    if ($isPhone) {
+        $placeholder = ' placeholder="9XXXXXXXXX"';
+    } else {
+        $placeholder = ' placeholder="' . e($placeholderValue !== '' ? $placeholderValue : ' ') . '"';
+    }
     $serverError = $error !== '' ? ' data-server-error="' . e($error) . '"' : '';
     $phoneAttribute = $isPhone ? ' data-ph-phone' : '';
     $control = '<input class="form-control" id="' . e($id) . '" name="' . e($name) . '" type="' . e($type) . '" value="' . e($value) . '"' . $placeholder . ' aria-invalid="false" aria-describedby="' . e($id) . '-error" data-form-control' . $phoneAttribute . $serverError . ' ' . trim($attr) . '>';
     $toggle = $isPassword ? '<button class="pwd-toggle" type="button" data-password-toggle aria-label="Show password" aria-controls="' . e($id) . '" aria-pressed="false">' . icon('eye', 19) . '</button>' : '';
-    $phonePrefix = $isPhone ? '<span class="phone-prefix" aria-hidden="true">+63</span>' : '';
+    $phonePrefix = $isPhone ? '<span class="phone-prefix" aria-hidden="true">+63</span><span class="phone-divider" aria-hidden="true"></span>' : '';
     $phoneData = $isPhone ? ' data-ph-phone' : '';
     $passwordExtras = $isPassword ? '<small class="caps-warning" hidden>' . icon('alert-circle', 14) . ' Caps Lock is on</small>' . ($isStrength ? '<span class="password-strength" aria-live="polite"><span class="strength-track"><span class="strength-fill"></span></span><span class="strength-label">Password strength</span></span>' : '') : '';
-    return '<div class="f form-field' . ($isPassword ? ' password-field' : '') . '"' . $phoneData . '><div class="field-control' . ($isPassword ? ' pwd-wrap' : '') . ($isPhone ? ' phone-control' : '') . '">' . form_field_label($label, $required, $id) . $phonePrefix . icon(form_field_icon($name), 17) . $control . '<span class="field-valid" aria-hidden="true">' . icon('check-circle', 17) . '</span>' . $toggle . '</div><small class="field-error" id="' . e($id) . '-error" role="alert" aria-live="polite">' . ($error !== '' ? icon('alert-circle', 15) . '<span>' . e($error) . '</span>' : '') . '</small>' . $passwordExtras . '</div>';
+    $fixedLabel = $isPhone || in_array($type, ['date', 'time', 'datetime-local', 'month', 'week'], true) ? ' is-fixed-label' : '';
+    return '<div class="f form-field' . ($isPassword ? ' password-field' : '') . $fixedLabel . '" data-field-name="' . e($name) . '"' . $phoneData . '><div class="field-control' . ($isPassword ? ' pwd-wrap' : '') . ($isPhone ? ' phone-control' : '') . '">' . form_field_label($label, $required, $id) . $phonePrefix . icon(form_field_icon($name), 17) . $control . '<span class="field-valid" aria-hidden="true">' . icon('check-circle', 17) . '</span>' . $toggle . '</div><small class="field-error" id="' . e($id) . '-error" role="alert" aria-live="polite">' . ($error !== '' ? icon('alert-circle', 15) . '<span>' . e($error) . '</span>' : '') . '</small>' . $passwordExtras . '</div>';
 }
 
 function select_field(string $label, string $name, array $options, $selected = '', string $attr = '', bool $req = false, string $error = ''): string
@@ -266,7 +280,8 @@ function select_field(string $label, string $name, array $options, $selected = '
     }
     $control .= '</select>';
     $serverError = $error !== '' ? ' data-server-error="' . e($error) . '"' : '';
-    return '<div class="f form-field"' . $serverError . '><div class="field-control">' . form_field_label($label, $required, $id) . icon(form_field_icon($name), 17) . $control . '<span class="field-valid" aria-hidden="true">' . icon('check-circle', 17) . '</span></div><small class="field-error" id="' . e($id) . '-error" role="alert" aria-live="polite">' . ($error !== '' ? icon('alert-circle', 15) . '<span>' . e($error) . '</span>' : '') . '</small></div>';
+    $segmented = $name === 'sex' ? ' data-segmented="sex"' : '';
+    return '<div class="f form-field is-fixed-label" data-field-name="' . e($name) . '"' . $serverError . $segmented . '><div class="field-control">' . form_field_label($label, $required, $id) . icon(form_field_icon($name), 17) . $control . '<span class="field-valid" aria-hidden="true">' . icon('check-circle', 17) . '</span></div><small class="field-error" id="' . e($id) . '-error" role="alert" aria-live="polite">' . ($error !== '' ? icon('alert-circle', 15) . '<span>' . e($error) . '</span>' : '') . '</small></div>';
 }
 
 function purok_options(): array
@@ -306,7 +321,7 @@ function textarea_field(string $label, string $name, $value = '', int $rows = 3,
     }
     $required = (bool) preg_match('/\brequired\b/i', $attr);
     $serverError = $error !== '' ? ' data-server-error="' . e($error) . '"' : '';
-    return '<div class="f form-field"' . $serverError . '><div class="field-control textarea-control">' . form_field_label($label, $required, $id) . icon(form_field_icon($name), 17) . '<textarea class="form-control" id="' . e($id) . '" name="' . e($name) . '" rows="' . max(2, $rows) . '" aria-invalid="false" aria-describedby="' . e($id) . '-error" data-form-control ' . trim($attr) . '>' . e($value) . '</textarea><span class="field-valid" aria-hidden="true">' . icon('check-circle', 17) . '</span></div><small class="field-error" id="' . e($id) . '-error" role="alert" aria-live="polite">' . ($error !== '' ? icon('alert-circle', 15) . '<span>' . e($error) . '</span>' : '') . '</small></div>';
+    return '<div class="f form-field' . (trim((string) $value) !== '' ? ' is-floating' : '') . '"' . $serverError . '><div class="field-control textarea-control">' . form_field_label($label, $required, $id) . icon(form_field_icon($name), 17) . '<textarea class="form-control" id="' . e($id) . '" name="' . e($name) . '" rows="' . max(2, $rows) . '" placeholder=" " aria-invalid="false" aria-describedby="' . e($id) . '-error" data-form-control ' . trim($attr) . '>' . e($value) . '</textarea><span class="field-valid" aria-hidden="true">' . icon('check-circle', 17) . '</span></div><small class="field-error" id="' . e($id) . '-error" role="alert" aria-live="polite">' . ($error !== '' ? icon('alert-circle', 15) . '<span>' . e($error) . '</span>' : '') . '</small></div>';
 }
 
 function empty_row(int $columns, string $message = 'No health records found.'): string
