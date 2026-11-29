@@ -403,6 +403,30 @@ CREATE TABLE IF NOT EXISTS system_settings (
   setting_value TEXT NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS announcements (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(160) NOT NULL,
+  body TEXT NOT NULL,
+  published_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  is_published TINYINT(1) NOT NULL DEFAULT 1,
+  updated_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_announcement_public (is_published, published_at),
+  CONSTRAINT fk_announcement_staff FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS contact_requests (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  phone VARCHAR(30) NULL,
+  message VARCHAR(2000) NOT NULL,
+  status ENUM('new','responded') NOT NULL DEFAULT 'new',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_contact_status (status, created_at)
+) ENGINE=InnoDB;
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ---------- Seed data ----------
@@ -442,6 +466,18 @@ INSERT IGNORE INTO health_services (name, description, duration_min, capacity_pe
  ('Nutrition Services','Nutrition counselling and growth monitoring.',15,3,0),
  ('Laboratory Referral','Consultation for laboratory tests and referral.',15,3,1),
  ('Other Barangay Health Services','Other services offered by the health center.',15,3,1);
+
+INSERT INTO announcements (title, body, published_at)
+SELECT 'Welcome to your community health portal', 'You can now review clinic hours, learn about available services, and request an appointment through CURA. Create a resident account to see your personal appointments and visit updates.', NOW()
+WHERE NOT EXISTS (SELECT 1 FROM announcements WHERE title = 'Welcome to your community health portal');
+
+INSERT INTO announcements (title, body, published_at)
+SELECT 'A few things to bring to your visit', 'If you have one, bring your health card or a valid ID. For a child’s visit, bring the child’s health or vaccination card too. If you take regular medicine, bring its name or packaging so our health workers can help.', NOW()
+WHERE NOT EXISTS (SELECT 1 FROM announcements WHERE title = 'A few things to bring to your visit');
+
+INSERT INTO announcements (title, body, published_at)
+SELECT 'Please check clinic hours before visiting', 'Our weekly schedule is listed on this page. Hours may change on public holidays or when the clinic team is away, so please call ahead if you are unsure.', NOW()
+WHERE NOT EXISTS (SELECT 1 FROM announcements WHERE title = 'Please check clinic hours before visiting');
 
 -- Sample medicine stock (for testing only; edit or remove from Inventory after setup)
 INSERT IGNORE INTO medicines (id,name,generic_name,brand,strength,form,unit,reorder_level) VALUES

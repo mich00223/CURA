@@ -17,5 +17,7 @@ public_start('Privacy Notice', true);
 <p>Passwords are stored as one-way hashes, one-time codes are stored only as protected hashes, sessions expire after inactivity, and important actions are written to an audit log.</p>
 <h3 class="fh">Retention and your rights</h3>
 <p>Records are kept as long as needed for your care and as required by law and the policies of the health center and local government unit. You may ask to access, correct, or object to the processing of your data, and to request deletion where the law allows, by contacting the health center<?= setting('center_phone') ? ' at ' . e(setting('center_phone')) : '' ?>.</p>
+<h3 class="fh" id="terms">Terms of use</h3>
+<p>Use CURA to request appointments, review your own records, and contact the health center. Keep your sign-in details private, provide accurate information, and do not use the portal to send emergency requests. Online appointment requests may need confirmation from clinic staff. For urgent care, call 911 or go to the nearest hospital.</p>
 <div class="authlinks"><a href="<?= url('index.php') ?>">Back to home</a></div>
 <?php public_end();

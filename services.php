@@ -46,6 +46,34 @@ if (is_post()) {
             q('DELETE FROM closures WHERE id = ?', [(int) p('id')]);
             audit('closure_removed', 'closure', (int) p('id'), '');
             flash('success', 'Closure removed.');
+        } elseif ($act === 'save_announcement') {
+            $id = (int) p('id');
+            $title = trim(p('title'));
+            $body = trim(p('body'));
+            $publishedAt = DateTime::createFromFormat('Y-m-d\TH:i', p('published_at'));
+            if ($title === '' || mb_strlen($title) > 160) { throw new RuntimeException('Enter an announcement title of up to 160 characters.'); }
+            if ($body === '' || mb_strlen($body) > 5000) { throw new RuntimeException('Enter announcement text of up to 5,000 characters.'); }
+            if (!$publishedAt || $publishedAt->format('Y-m-d\TH:i') !== p('published_at')) { throw new RuntimeException('Enter a valid publication date and time.'); }
+            $published = p('is_published') ? 1 : 0;
+            $dateValue = $publishedAt->format('Y-m-d H:i:s');
+            if ($id) {
+                q('UPDATE announcements SET title = ?, body = ?, published_at = ?, is_published = ?, updated_by = ? WHERE id = ?', [$title, $body, $dateValue, $published, $u['id'], $id]);
+                audit('announcement_updated', 'announcement', $id, $title);
+            } else {
+                q('INSERT INTO announcements (title, body, published_at, is_published, updated_by) VALUES (?, ?, ?, ?, ?)', [$title, $body, $dateValue, $published, $u['id']]);
+                audit('announcement_created', 'announcement', (int) db()->lastInsertId(), $title);
+            }
+            flash('success', 'Announcement saved.');
+        } elseif ($act === 'delete_announcement') {
+            $id = (int) p('id');
+            q('DELETE FROM announcements WHERE id = ?', [$id]);
+            audit('announcement_deleted', 'announcement', $id, '');
+            flash('success', 'Announcement removed.');
+        } elseif ($act === 'contact_responded') {
+            $id = (int) p('id');
+            q("UPDATE contact_requests SET status = 'responded' WHERE id = ?", [$id]);
+            audit('contact_request_responded', 'contact_request', $id, '');
+            flash('success', 'Contact request marked as responded.');
         }
     } catch (RuntimeException $ex) { flash('error', $ex->getMessage()); }
     catch (PDOException $ex) { error_log('services: ' . $ex->getMessage()); flash('error', $ex->getCode() === '23000' ? 'A service with that name already exists.' : 'Could not save.'); }
@@ -57,6 +85,9 @@ $staffOpts = ['' => '— none —'];
 foreach ($staff as $s) { $staffOpts[$s['id']] = $s['first_name'] . ' ' . $s['last_name'] . ' (' . $s['role'] . ')'; }
 $svcs = rows('SELECT s.*, u.first_name, u.last_name FROM health_services s LEFT JOIN users u ON u.id = s.assigned_user_id ORDER BY s.name');
 $sch = []; foreach (rows('SELECT * FROM schedules') as $r) { $sch[(int) $r['weekday']] = $r; }
+$announcementEdit = g('announcement') !== '' ? row('SELECT * FROM announcements WHERE id = ?', [(int) g('announcement')]) : null;
+$announcementRows = rows('SELECT * FROM announcements ORDER BY published_at DESC, id DESC');
+$contactRows = rows('SELECT * FROM contact_requests ORDER BY status ASC, created_at DESC LIMIT 50');
 page_start('Services & Schedules');
 ?>
 <div class="card"><h2>Health services <a class="btn sm" href="<?= url('services.php?edit=0') ?>"><?= icon('plus', 14) ?> Add service</a></h2>
@@ -80,4 +111,22 @@ page_start('Services & Schedules');
 <form method="post" class="filters"><?= csrf_field() ?><input type="hidden" name="action" value="add_closure"><?= input_field('Date', 'closure_date', '', 'date', 'required min="' . date('Y-m-d') . '"') ?><?= input_field('Reason', 'reason', '', 'text', 'required placeholder="e.g. Holiday, staff training"') ?><?= input_field('From (optional)', 'start_time', '', 'time') ?><?= input_field('To (optional)', 'end_time', '', 'time') ?><button class="btn">Add</button></form>
 <p class="hint">Leave the times empty to close the whole day.</p>
 <ul class="list"><?php foreach (rows('SELECT * FROM closures WHERE closure_date >= CURDATE() ORDER BY closure_date') as $c): ?><li><span><b><?= e(fmt_date($c['closure_date'])) ?></b> — <?= e($c['reason']) ?> <span class="muted small"><?= $c['start_time'] ? e(fmt_time($c['start_time']) . ' – ' . fmt_time($c['end_time'])) : 'whole day' ?></span></span><form method="post" data-confirm="Remove this closure?"><?= csrf_field() ?><input type="hidden" name="action" value="del_closure"><input type="hidden" name="id" value="<?= $c['id'] ?>"><button class="btn danger sm">Remove</button></form></li><?php endforeach; ?></ul></div>
+<div class="card"><h2>Public announcements <a class="btn sm" href="<?= url('services.php?announcement=0') ?>"><?= icon('plus', 14) ?> Add announcement</a></h2>
+<p class="hint">Published announcements appear on the public overview page. Use plain language and avoid including personal health details.</p>
+<div class="tw"><table><thead><tr><th>Title</th><th>Publish date</th><th>Status</th><th></th></tr></thead><tbody>
+<?php foreach ($announcementRows as $announcement): ?><tr><td><b><?= e($announcement['title']) ?></b><div class="muted small"><?= e(mb_strimwidth($announcement['body'], 0, 120, '…')) ?></div></td><td><?= e(fmt_dt($announcement['published_at'])) ?></td><td><?= $announcement['is_published'] ? '<span class="badge b-ok">Published</span>' : '<span class="badge b-muted">Hidden</span>' ?></td><td><div class="actions"><a class="btn sec sm" href="<?= url('services.php?announcement=' . (int) $announcement['id']) ?>">Edit</a><form method="post" data-confirm="Remove this public announcement?"><?= csrf_field() ?><input type="hidden" name="action" value="delete_announcement"><input type="hidden" name="id" value="<?= (int) $announcement['id'] ?>"><button class="btn danger sm">Delete</button></form></div></td></tr><?php endforeach; ?>
+<?php if (!$announcementRows): ?><tr><td colspan="4" class="muted">No announcements yet.</td></tr><?php endif; ?>
+</tbody></table></div></div>
+<?php if (g('announcement') !== ''): $a = $announcementEdit ?: ['id' => 0, 'title' => '', 'body' => '', 'published_at' => date('Y-m-d H:i:s'), 'is_published' => 1]; ?>
+<div class="card"><h2><?= $a['id'] ? 'Edit' : 'Add' ?> public announcement</h2><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="save_announcement"><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
+<div class="fg"><?= input_field('Title', 'title', $a['title'], 'text', 'required maxlength="160"') ?><?= input_field('Publish date and time', 'published_at', date('Y-m-d\TH:i', strtotime($a['published_at'])), 'datetime-local', 'required') ?></div>
+<?= textarea_field('Announcement text', 'body', $a['body'], 5, 'required maxlength="5000"') ?>
+<label class="check mt"><input type="checkbox" name="is_published" value="1" <?= $a['is_published'] ? 'checked' : '' ?>> <span>Show this announcement on the public overview page</span></label>
+<div class="actions mt"><button class="btn">Save announcement</button><a class="btn sec" href="<?= url('services.php') ?>">Cancel</a></div></form></div>
+<?php endif; ?>
+<div class="card"><h2>Public contact messages</h2><p class="hint">These messages are for general questions. Do not copy private health information into announcements.</p>
+<div class="tw"><table><thead><tr><th>From</th><th>Message</th><th>Received</th><th>Status</th><th></th></tr></thead><tbody>
+<?php foreach ($contactRows as $request): ?><tr><td><b><?= e($request['name']) ?></b><div class="small"><a href="mailto:<?= e($request['email']) ?>"><?= e($request['email']) ?></a></div><?php if ($request['phone']): ?><div class="muted small"><?= e($request['phone']) ?></div><?php endif; ?></td><td><?= nl2br(e($request['message'])) ?></td><td class="nowrap"><?= e(fmt_dt($request['created_at'])) ?></td><td><?= $request['status'] === 'new' ? '<span class="badge b-warn">New</span>' : '<span class="badge b-ok">Responded</span>' ?></td><td><?php if ($request['status'] === 'new'): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="contact_responded"><input type="hidden" name="id" value="<?= (int) $request['id'] ?>"><button class="btn sec sm">Mark responded</button></form><?php endif; ?></td></tr><?php endforeach; ?>
+<?php if (!$contactRows): ?><tr><td colspan="5" class="muted">No messages have been received.</td></tr><?php endif; ?>
+</tbody></table></div></div>
 <?php page_end();

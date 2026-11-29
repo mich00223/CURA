@@ -37,6 +37,8 @@ XAMPP with **PHP 8.2+**, Apache, MySQL/MariaDB. Extensions `pdo_mysql`, `mbstrin
 
 ## 3a. Shared cinematic interface (Part 1)
 - The shared indigo/violet glass design is in `assets\css\cinematic.css` and applies through the common layout to staff pages, sign-in, resident registration, OTP verification, and password reset.
+- The public overview uses `assets\css\public-overview.css` and `assets\js\public-overview.js` for its responsive sections, service search/filter and detail dialogs, scroll effects, theme/language controls, and privacy notice. Services and weekly hours come from the database; Super Admins can manage public announcements and review contact messages under **Services & Schedules**.
+- The public page adds `announcements` and `contact_requests` tables. For an existing installation, safely re-import `database\cura.sql` in phpMyAdmin to create these tables and seed the starter announcements; the schema uses additive `CREATE TABLE IF NOT EXISTS` statements.
 - Chart.js and the Plus Jakarta Sans / Instrument Serif font files are bundled under `assets\js\vendor`, `assets\fonts`, and `assets\licenses`; no CDN is needed for the interface or dashboard charts.
 - No extra packages or build step are needed. Reload with **Ctrl+F5** after copying the updated files into `C:\xampp\htdocs\cura\`.
 - On staff pages, the sidebar collapse button, mobile menu, theme selector, English/Filipino/Bisaya/Chavacano navigation selector, patient search, and **Ctrl+K** command palette are interactive. Theme, locale, and desktop sidebar preferences are saved in the current browser.
