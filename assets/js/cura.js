@@ -383,6 +383,61 @@
     }, 4000);
   };
 
+  // Registration wizard: local progress, smart follow-ups and parallax artwork
+  var middleInitial = $('input[name="middle_initial"]');
+  if (middleInitial) middleInitial.addEventListener('input', function () {
+    middleInitial.value = middleInitial.value.slice(0, 1).toUpperCase();
+  });
+  var wizard = $('[data-registration-wizard]');
+  if (wizard) {
+    try {
+      var saved = JSON.parse(sessionStorage.getItem('cura_registration') || '{}');
+      Object.keys(saved).forEach(function (name) {
+        var control = wizard.elements[name];
+        if (!control || /^(password|password2|consent)$/.test(name)) return;
+        if (control instanceof RadioNodeList) {
+          Array.from(control).forEach(function (item) { item.checked = item.value === saved[name]; });
+        } else if ('value' in control) control.value = saved[name];
+      });
+    } catch (_) {}
+    wizard.addEventListener('input', function () {
+      var data = {};
+      Array.from(wizard.elements).forEach(function (control) {
+        if (!control.name || /^(password|password2|consent|_csrf)$/.test(control.name)) return;
+        if (control.type === 'radio') { if (control.checked) data[control.name] = control.value; }
+        else if (control.type === 'checkbox') data[control.name] = control.checked ? '1' : '';
+        else data[control.name] = control.value;
+      });
+      try { sessionStorage.setItem('cura_registration', JSON.stringify(data)); } catch (_) {}
+    });
+  }
+  var livingInputs = $$('input[name="living_situation"]');
+  function syncLivingSituation() {
+    var selected = livingInputs.find(function (input) { return input.checked; });
+    var key = selected ? selected.value : '';
+    $$('[data-follow]').forEach(function (area) {
+      var keys = (area.getAttribute('data-follow') || '').split(/\s+/);
+      area.hidden = keys.indexOf(key) < 0;
+    });
+  }
+  livingInputs.forEach(function (input) { input.addEventListener('change', syncLivingSituation); });
+  syncLivingSituation();
+  var ownFamily = $('select[name="own_family_with_you"]');
+  if (ownFamily) ownFamily.addEventListener('change', function () {
+    var area = $('[data-own-family]');
+    if (area) area.hidden = ownFamily.value !== 'yes';
+  });
+  var art = $('.auth-art-panel'), journey = $('.care-journey');
+  if (art && journey && !reduceMotion) {
+    art.addEventListener('mousemove', function (event) {
+      var rect = art.getBoundingClientRect();
+      var x = ((event.clientX - rect.left) / rect.width - .5) * 10;
+      var y = ((event.clientY - rect.top) / rect.height - .5) * 10;
+      journey.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    });
+    art.addEventListener('mouseleave', function () { journey.style.transform = ''; });
+  }
+
   // Auto Slot Selector for Booking Flow
   var svc = $('#service'), dt = $('#date'), box = $('#slots');
   function loadSlots() {
@@ -396,7 +451,7 @@
     }
     box.innerHTML = '<span class="loading-skeleton" role="status"><span class="sr-only">Loading available times...</span></span>';
     fetch(base + '/api/slots.php?service=' + encodeURIComponent(svc.value) + '&date=' + encodeURIComponent(dt.value), { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error('Slots request failed'); return r.json(); })
       .then(function (d) {
         if (!d.slots || !d.slots.length) {
           box.innerHTML = '<span class="muted">' + (d.message || 'No available times on this date.') + '</span>';
@@ -406,7 +461,7 @@
         d.slots.forEach(function (s) {
           var l = document.createElement('label');
           l.className = 'slot' + (s.left < 1 ? ' disabled' : '');
-          l.innerHTML = '<input type="radio" name="time" value="' + s.time + '" required ' + (s.left < 1 ? 'disabled' : '') + '><span>' + s.time + '</span>';
+          l.innerHTML = '<input type="radio" name="time" value="' + s.time + '" required ' + (s.left < 1 ? 'disabled' : '') + '><span>' + s.label + '</span><small>' + s.left + ' available</small>';
           box.appendChild(l);
         });
       })

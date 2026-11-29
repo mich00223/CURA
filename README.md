@@ -99,7 +99,13 @@ Privacy notice page, consent recorded at registration, minimum data, role-based 
 11. Admin → *Reports* (change dates, Export CSV), *Audit Logs*, *Settings → Download backup*.
 12. Security: as resident open `/cura/users.php`, `/cura/patients.php` → "Access denied". Edit a URL to another patient's `consult.php?visit=` as resident → denied. Leave idle > session timeout → log-in again.
 
-## 10. Troubleshooting
+## 10. Barangay and household data
+- Zamboanga City barangay names are seeded from the Philippine Statistics Authority (PSA) Philippine Standard Geographic Code (PSGC) hierarchy for Zamboanga City.
+- Seed preparation/reference date: **2026-11-30**. Official source: [PSA PSGC](https://psa.gov.ph/classification/psgc).
+- Verify official PSGC changes before a production release. Staff can edit or deactivate barangays through the database/administration process; outside-city residents are not silently blocked.
+- Household codes use the `HH-XXXXXX` format. Staff can open `Households`, view families and members, and merge duplicates.
+
+## 11. Troubleshooting
 - *Blank page / 500*: set `APP_ENV=local` in `.env` to see errors, or read `storage/error.log`.
 - *Cannot connect to database*: MySQL not started, wrong `DB_` values, or SQL not imported.
 - *404 on `/cura/`*: folder must be `htdocs\cura`; change `BASE_PATH` in `.env` if you used another folder name.

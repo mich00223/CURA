@@ -40,7 +40,7 @@ if (is_post() && can('vitals.record')) {
         $bmi = ($f['weight_kg'] && $f['height_cm']) ? round($f['weight_kg'] / pow($f['height_cm'] / 100, 2), 1) : null;
         $fl = vital_flags($f + ['bmi' => $bmi], $age);
         q('INSERT INTO vital_signs (visit_id, patient_id, bp_systolic, bp_diastolic, temperature, weight_kg, height_cm, bmi, pulse, resp_rate, spo2, chief_complaint, nursing_notes, flags, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$vid, $pat['id'], $f['bp_systolic'], $f['bp_diastolic'], $f['temperature'], $f['weight_kg'], $f['height_cm'], $bmi, $f['pulse'], null, null, $v['reason'], p('nursing_notes') ?: null, implode('; ', $fl['flags']) ?: null, $u['id']]);
+            [$vid, $pat['id'], $f['bp_systolic'], $f['bp_diastolic'], $f['temperature'], $f['weight_kg'], $f['height_cm'], $bmi, $f['pulse'], $f['resp_rate'], $f['spo2'], $v['reason'], p('nursing_notes') ?: null, implode('; ', $fl['flags']) ?: null, $u['id']]);
         q('UPDATE visits SET nurse_id = ? WHERE id = ?', [$u['id'], $vid]);
         if (in_array($v['status'], ['checked_in', 'waiting'], true)) { set_status((int) $v['appt_id'], 'in_assessment', 'Assessment started (vitals recorded)'); }
         if ($fl['severe'] && $v['priority'] !== 'urgent') {

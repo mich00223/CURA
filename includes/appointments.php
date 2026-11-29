@@ -27,9 +27,11 @@ function slots_for(array $svc, string $date): array
     $open = tmin($sch['open_time']);
     $close = tmin($sch['close_time']);
     $nowMin = ($date === date('Y-m-d')) ? ((int) date('G') * 60 + (int) date('i')) : -1;
+    $cutoff = max(0, (int) setting('same_day_cutoff_min', 30));
     $out = [];
     for ($m = $open; $m + $dur <= $close; $m += $dur) {
         if ($m <= $nowMin) { continue; }
+        if ($date === date('Y-m-d') && $m < $nowMin + $cutoff) { continue; }
         $skip = false;
         foreach ($blocks as $b) {
             if ($m < $b[1] && ($m + $dur) > $b[0]) { $skip = true; break; }
@@ -55,6 +57,11 @@ function book_appointment(int $pid, int $sid, string $date, string $time, string
     $win = (int) setting('booking_window_days', 30);
     if ($date > date('Y-m-d', strtotime('+' . $win . ' days'))) { return ['ok' => false, 'msg' => 'Appointments can only be booked up to ' . $win . ' days ahead.']; }
     if (!preg_match('/^\d{2}:\d{2}$/', $time)) { return ['ok' => false, 'msg' => 'Please select a time slot.']; }
+    $maxActive = max(1, (int) setting('max_active_appointments', 3));
+    $active = (int) val("SELECT COUNT(*) FROM appointments WHERE patient_id = ? AND status NOT IN ('cancelled','rescheduled','no_show','completed')", [$pid]);
+    if (!$from && $active >= $maxActive) {
+        return ['ok' => false, 'msg' => 'This patient already has the maximum of ' . $maxActive . ' active appointments.'];
+    }
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -65,12 +72,12 @@ function book_appointment(int $pid, int $sid, string $date, string $time, string
             $pdo->rollBack();
             return ['ok' => false, 'msg' => 'Sorry, that time slot is not available (it may have just been taken). Please choose another.'];
         }
-        $dup = (int) val("SELECT COUNT(*) FROM appointments WHERE patient_id = ? AND service_id = ? AND appt_date = ? AND status NOT IN ('cancelled','rescheduled','no_show','completed') AND id <> ?", [$pid, $sid, $date, $from ?? 0]);
+        $dup = (int) val("SELECT COUNT(*) FROM appointments WHERE patient_id = ? AND appt_date = ? AND appt_time = ? AND status NOT IN ('cancelled','rescheduled','no_show','completed') AND id <> ?", [$pid, $date, $time . ':00', $from ?? 0]);
         if ($dup > 0) {
             $pdo->rollBack();
-            return ['ok' => false, 'msg' => 'This patient already has an active appointment for this service on that date.'];
+            return ['ok' => false, 'msg' => 'This patient already has an active appointment at that date and time.'];
         }
-        q('INSERT INTO appointments (patient_id, service_id, appt_date, appt_time, reason, status, source, assigned_user_id, rescheduled_from, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        q('INSERT INTO appointments (patient_id, service_id, appt_date, appt_time, active_slot_key, reason, status, source, assigned_user_id, rescheduled_from, created_by) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)',
             [$pid, $sid, $date, $time . ':00', trim($reason), $status, $source, $svc['assigned_user_id'], $from, $by]);
         $id = (int) $pdo->lastInsertId();
         q('UPDATE appointments SET appt_code = ? WHERE id = ?', ['APT-' . str_pad((string) $id, 6, '0', STR_PAD_LEFT), $id]);
@@ -88,12 +95,29 @@ function book_appointment(int $pid, int $sid, string $date, string $time, string
     }
 }
 
-function set_status(int $id, string $new, ?string $note = null, ?string $cancelReason = null, ?int $uid = null): void
+function appointment_transition_allowed(string $old, string $new): bool
+{
+    $allowed = [
+        'pending' => ['confirmed', 'cancelled', 'rescheduled', 'no_show'],
+        'confirmed' => ['checked_in', 'cancelled', 'rescheduled', 'no_show'],
+        'checked_in' => ['waiting', 'in_assessment', 'cancelled'],
+        'waiting' => ['in_assessment', 'cancelled'],
+        'in_assessment' => ['for_doctor', 'completed', 'cancelled'],
+        'for_doctor' => ['in_consultation', 'cancelled'],
+        'in_consultation' => ['completed', 'cancelled'],
+    ];
+    return ($old === $new) || in_array($new, $allowed[$old] ?? [], true);
+}
+
+function set_status(int $id, string $new, ?string $note = null, ?string $cancelReason = null, ?int $uid = null): bool
 {
     $old = val('SELECT status FROM appointments WHERE id = ?', [$id]);
-    q('UPDATE appointments SET status = ? WHERE id = ?', [$new, $id]);
+    if ($old === null || !appointment_transition_allowed((string) $old, $new)) { return false; }
+    $inactive = in_array($new, ['cancelled', 'rescheduled', 'no_show', 'completed'], true);
+    q('UPDATE appointments SET status = ?, active_slot_key = ? WHERE id = ?', [$new, $inactive ? null : 1, $id]);
     if ($cancelReason !== null) { q('UPDATE appointments SET cancel_reason = ? WHERE id = ?', [$cancelReason, $id]); }
     history_add($id, $old, $new, $note, $uid ?? (user()['id'] ?? null));
+    return true;
 }
 
 // Check-in: creates the visit (queue entry) for today and moves the appointment into the queue.

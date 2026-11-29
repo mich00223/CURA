@@ -4,3 +4,6 @@
 [27-Nov-2026 23:31:31 Asia/Manila] Public announcements could not be loaded: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'cura.announcements' doesn't exist
 [27-Nov-2026 23:45:10 Asia/Manila] Public announcements could not be loaded: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'cura.announcements' doesn't exist
 [28-Nov-2026 00:53:52 Asia/Manila] Public announcements could not be loaded: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'cura.announcements' doesn't exist
+[30-Nov-2026 01:21:15 Asia/Manila] PHP Warning:  Undefined array key "REQUEST_METHOD" in C:\Users\loret\OneDrive\Documents\cura\includes\bootstrap.php on line 161
+[30-Nov-2026 01:21:15 Asia/Manila] smoke cleanup: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'cura.otp_codes' doesn't exist
+[30-Nov-2026 01:21:31 Asia/Manila] smoke cleanup: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'cura.otp_codes' doesn't exist

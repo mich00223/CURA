@@ -13,7 +13,10 @@ if (is_post()) {
         elseif (!$ok) { flash('error', 'Appointments can only be cancelled at least ' . $hours . ' hour(s) before the scheduled time. Please call the health center.'); }
         else {
             $reason = p('reason') ?: 'Cancelled by resident';
-            set_status((int) $a['id'], 'cancelled', 'Cancelled by resident', $reason, (int) $u['id']);
+            if (!set_status((int) $a['id'], 'cancelled', 'Cancelled by resident', $reason, (int) $u['id'])) {
+                flash('error', 'This appointment can no longer be cancelled.');
+                redirect('my_appointments.php');
+            }
             notify_role('receptionist', 'Appointment cancelled', pname($pat) . ' cancelled ' . $a['appt_code'], 'appointments.php');
             audit('appointment_cancelled', 'appointment', $a['id'], 'By resident: ' . $reason);
             flash('success', 'Your appointment was cancelled.');

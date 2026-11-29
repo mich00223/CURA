@@ -63,6 +63,91 @@ function val(string $sql, array $params = [])
     return $v === false ? null : $v;
 }
 
+// Adds booking integrity columns safely for installations imported before this release.
+function migrate_appointment_booking_schema(): void
+{
+    try {
+        $pdo = db();
+        $column = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'appointments' AND COLUMN_NAME = 'active_slot_key'")->fetchColumn();
+        if (!(int) $column) {
+            $pdo->exec('ALTER TABLE appointments ADD COLUMN active_slot_key TINYINT UNSIGNED NULL AFTER appt_time');
+        }
+        $pdo->exec("UPDATE appointments SET active_slot_key = 1 WHERE status NOT IN ('cancelled','rescheduled','no_show','completed')");
+        $pdo->exec("UPDATE appointments SET active_slot_key = NULL WHERE status IN ('cancelled','rescheduled','no_show','completed')");
+        $index = $pdo->query("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'appointments' AND INDEX_NAME = 'uq_patient_active_slot'")->fetchColumn();
+        if (!(int) $index) {
+            $pdo->exec('ALTER TABLE appointments ADD UNIQUE KEY uq_patient_active_slot (patient_id, appt_date, appt_time, active_slot_key)');
+        }
+        q("INSERT IGNORE INTO system_settings (setting_key, setting_value) VALUES ('same_day_cutoff_min','30'), ('max_active_appointments','3')");
+    } catch (Throwable $ex) {
+        error_log('appointment booking migration: ' . $ex->getMessage());
+    }
+}
+
+migrate_appointment_booking_schema();
+
+function migrate_household_registration_schema(): void
+{
+    try {
+        $pdo = db();
+        $pdo->exec("CREATE TABLE IF NOT EXISTS barangays (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          psgc_code VARCHAR(20) NULL,
+          name VARCHAR(120) NOT NULL,
+          city VARCHAR(120) NOT NULL DEFAULT 'Zamboanga City',
+          health_center_id INT UNSIGNED NULL,
+          active TINYINT(1) NOT NULL DEFAULT 1,
+          UNIQUE KEY uq_barangay_city (name, city),
+          KEY idx_barangay_name (name)
+        ) ENGINE=InnoDB");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS households (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          household_code VARCHAR(24) NOT NULL UNIQUE,
+          barangay_id INT UNSIGNED NULL,
+          purok_sitio VARCHAR(80) NULL,
+          address_note VARCHAR(255) NULL,
+          head_resident_id INT UNSIGNED NULL,
+          families_count TINYINT UNSIGNED NOT NULL DEFAULT 1,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS family_units (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          household_id INT UNSIGNED NOT NULL,
+          label VARCHAR(80) NOT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB");
+        $names = [
+            'Ayala','Baliwasan','Baluno','Boalan','Bolong','Buenavista','Bunguiao','Busay','Cabaluay','Cacao','Calabasa','Calarian','Camino Nuevo','Campo Islam','Canelar','Capisan','Cawit','Culianan','Curuan','Dita','Divisoria','Dulian (Upper Bunguiao)','Dulian (Upper Pasonanca)','Guisao','Guiwan','Isla Vista','Kasanyangan','La Paz','Labuan','Lamisahan','Landang Gua','Landang Laum','Lanzones','Lapakan','Latuan','Licomo','Limaong','Lubigan','Lumayang','Lumbangan','Lunzuran','Maasin','Malagutay','Mampang','Manalipa','Mangusu','Manicahan','Mariki','Mercedes','Muti','Pamucutan','Pangapuyan','Panubigan','Pasilmogan','Pasobolong','Pasonanca','Patalon','Putik','Quiniput','Recodo','Rio Hondo','San Jose Cawa-Cawa','San Jose Gusu','San Roque','Sangali','Santa Barbara','Santa Catalina','Santa Maria','Santo Niño','Sibulao','Sinubong','Sinunuc','Tagasilay','Taguiti','Talabaan','Talisayan','Taluksangay','Tetuan','Tigbalabag','Tigtabon','Tolosa','Tugbungan','Tulungatung','Tumaga','Tumalutab','Tumba-Tutukan','Victoria','Vitali','Zambowood','Zone I','Zone II','Zone III','Zone IV'
+        ];
+        $insertBarangay = $pdo->prepare('INSERT IGNORE INTO barangays (name, city, active) VALUES (?, ?, 1)');
+        foreach ($names as $name) { $insertBarangay->execute([$name, 'Zamboanga City']); }
+        $patientColumns = [
+            'household_id' => 'INT UNSIGNED NULL',
+            'family_unit_id' => 'INT UNSIGNED NULL',
+            'household_role' => "ENUM('head','spouse','child','relative','non_relative','boarder','other') NULL",
+            'living_situation' => "ENUM('owner','renter','staying_with_other_household','boarder','temporary','other') NULL",
+            'relation_to_head' => 'VARCHAR(80) NULL',
+            'stay_duration' => 'VARCHAR(40) NULL',
+            'household_head_name' => 'VARCHAR(120) NULL',
+            'own_family_with_you' => "ENUM('yes','no') NULL",
+            'own_family_count' => 'TINYINT UNSIGNED NULL',
+            'place_manager' => 'VARCHAR(120) NULL',
+            'other_living' => 'VARCHAR(120) NULL',
+            'qr_token' => 'VARCHAR(64) NULL',
+        ];
+        foreach ($patientColumns as $name => $definition) {
+            $exists = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'patients' AND COLUMN_NAME = " . $pdo->quote($name))->fetchColumn();
+            if (!$exists) { $pdo->exec('ALTER TABLE patients ADD COLUMN ' . $name . ' ' . $definition); }
+        }
+        $qrIndex = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'patients' AND INDEX_NAME = 'uq_patient_qr_token'")->fetchColumn();
+        if (!$qrIndex) { $pdo->exec('ALTER TABLE patients ADD UNIQUE KEY uq_patient_qr_token (qr_token)'); }
+    } catch (Throwable $ex) {
+        error_log('household registration migration: ' . $ex->getMessage());
+    }
+}
+
+migrate_household_registration_schema();
+
 /* ------------------------------------------------------------------ Helpers */
 function e($v): string { return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function url(string $p = ''): string { return BASE_PATH . '/' . ltrim($p, '/'); }
@@ -73,7 +158,7 @@ function redirect(string $p)
 }
 function p(string $k, string $d = ''): string { return trim((string) ($_POST[$k] ?? $d)); }
 function g(string $k, string $d = ''): string { return trim((string) ($_GET[$k] ?? $d)); }
-function is_post(): bool { return $_SERVER['REQUEST_METHOD'] === 'POST'; }
+function is_post(): bool { return isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST'; }
 function flash(string $type, string $msg): void { $_SESSION['flash'][] = ['t' => $type, 'm' => $msg]; }
 
 function csrf_token(): string
@@ -155,14 +240,14 @@ function status_badge(string $s): string
 const PERMS = [
     'patients.view'      => ['super_admin', 'doctor', 'nurse', 'receptionist'],
     'patients.edit'      => ['super_admin', 'nurse', 'receptionist'],      // demographics
-    'patients.medical'   => ['super_admin', 'doctor', 'nurse'],            // view medical data
-    'patients.clinical'  => ['super_admin', 'doctor', 'nurse'],            // edit allergies / conditions
+    'patients.medical'   => ['doctor', 'nurse'],                         // view medical data
+    'patients.clinical'  => ['doctor', 'nurse'],                         // edit allergies / conditions
     'appointments.view'  => ['super_admin', 'doctor', 'nurse', 'receptionist'],
     'appointments.manage' => ['super_admin', 'receptionist'],
     'queue.view'         => ['super_admin', 'doctor', 'nurse', 'receptionist'],
     'queue.checkin'      => ['super_admin', 'nurse', 'receptionist'],
     'vitals.record'      => ['nurse'],
-    'consult.view'       => ['super_admin', 'doctor', 'nurse'],
+    'consult.view'       => ['doctor', 'nurse'],
     'consult.write'      => ['doctor'],
     'dispense'           => ['super_admin', 'nurse'],
     'inventory.view'     => ['super_admin', 'nurse', 'doctor'],

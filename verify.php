@@ -31,8 +31,11 @@ if (is_post()) {
                 $pdo->commit();
                 audit('mobile_verified', 'user', $u['id'], $walk ? 'Linked to existing patient record' : 'New patient profile', (int) $u['id']);
                 unset($_SESSION['otp_mobile']);
-                flash('success', 'Your mobile number is verified. You can now log in.');
-                redirect('login.php');
+                $_SESSION['registration_success'] = [
+                    'user_id' => (int) $u['id'],
+                    'patient_id' => (int) ($walk ? $walk['id'] : $pend['id']),
+                ];
+                redirect('registration_success.php');
             } catch (PDOException $ex) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
                 error_log('verify: ' . $ex->getMessage());

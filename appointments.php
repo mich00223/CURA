@@ -14,7 +14,7 @@ if (is_post()) {
         flash('error', 'You are not allowed to do that.');
     } elseif ($act === 'confirm' && $a['status'] === 'pending') {
         q('UPDATE appointments SET assigned_user_id = ?, resched_requested = 0 WHERE id = ?', [$a['svc_staff'] ?: $u['id'], $id]);
-        set_status($id, 'confirmed', 'Confirmed by staff');
+        if (!set_status($id, 'confirmed', 'Confirmed by staff')) { flash('error', 'That status transition is not allowed.'); redirect('appointments.php'); }
         notify_patient((int) $a['patient_id'], 'Appointment confirmed', 'Your ' . $a['service'] . ' appointment on ' . fmt_date($a['appt_date']) . ' at ' . fmt_time($a['appt_time']) . ' is confirmed.', 'my_appointments.php', true);
         audit('appointment_confirmed', 'appointment', $id, $a['appt_code']);
         flash('success', 'Appointment confirmed.');

@@ -66,6 +66,18 @@ CREATE TABLE IF NOT EXISTS patients (
   allergies TEXT NULL,
   medical_conditions TEXT NULL,
   current_medications TEXT NULL,
+  household_id INT UNSIGNED NULL,
+  family_unit_id INT UNSIGNED NULL,
+  household_role ENUM('head','spouse','child','relative','non_relative','boarder','other') NULL,
+  living_situation ENUM('owner','renter','staying_with_other_household','boarder','temporary','other') NULL,
+  relation_to_head VARCHAR(80) NULL,
+  stay_duration VARCHAR(40) NULL,
+  household_head_name VARCHAR(120) NULL,
+  own_family_with_you ENUM('yes','no') NULL,
+  own_family_count TINYINT UNSIGNED NULL,
+  place_manager VARCHAR(120) NULL,
+  other_living VARCHAR(120) NULL,
+  qr_token VARCHAR(64) NULL UNIQUE,
   consent_at DATETIME NULL,
   created_by INT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -73,6 +85,38 @@ CREATE TABLE IF NOT EXISTS patients (
   KEY idx_patient_mobile (mobile),
   KEY idx_patient_name (last_name, first_name),
   CONSTRAINT fk_patient_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS barangays (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  psgc_code VARCHAR(20) NULL,
+  name VARCHAR(120) NOT NULL,
+  city VARCHAR(120) NOT NULL DEFAULT 'Zamboanga City',
+  health_center_id INT UNSIGNED NULL,
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  UNIQUE KEY uq_barangay_city (name, city),
+  KEY idx_barangay_name (name)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS households (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  household_code VARCHAR(24) NOT NULL UNIQUE,
+  barangay_id INT UNSIGNED NULL,
+  purok_sitio VARCHAR(80) NULL,
+  address_note VARCHAR(255) NULL,
+  head_resident_id INT UNSIGNED NULL,
+  families_count TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_household_barangay FOREIGN KEY (barangay_id) REFERENCES barangays(id),
+  CONSTRAINT fk_household_head FOREIGN KEY (head_resident_id) REFERENCES patients(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS family_units (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  household_id INT UNSIGNED NOT NULL,
+  label VARCHAR(80) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_family_household FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS health_services (
@@ -117,6 +161,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   service_id INT UNSIGNED NOT NULL,
   appt_date DATE NOT NULL,
   appt_time TIME NOT NULL,
+  active_slot_key TINYINT UNSIGNED NULL,
   reason TEXT NOT NULL,
   status ENUM('pending','confirmed','checked_in','waiting','in_assessment','for_doctor','in_consultation','completed','cancelled','rescheduled','no_show') NOT NULL DEFAULT 'pending',
   source ENUM('online','walkin','staff','followup') NOT NULL DEFAULT 'online',
@@ -131,6 +176,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   KEY idx_appt_slot (service_id, appt_date, appt_time),
   KEY idx_appt_date_status (appt_date, status),
   KEY idx_appt_patient (patient_id),
+  UNIQUE KEY uq_patient_active_slot (patient_id, appt_date, appt_time, active_slot_key),
   CONSTRAINT fk_appt_patient FOREIGN KEY (patient_id) REFERENCES patients(id),
   CONSTRAINT fk_appt_service FOREIGN KEY (service_id) REFERENCES health_services(id),
   CONSTRAINT fk_appt_staff FOREIGN KEY (assigned_user_id) REFERENCES users(id) ON DELETE SET NULL
@@ -430,6 +476,40 @@ CREATE TABLE IF NOT EXISTS contact_requests (
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ---------- Seed data ----------
+INSERT IGNORE INTO barangays (name, city, active) VALUES
+ ('Ayala','Zamboanga City',1),('Baliwasan','Zamboanga City',1),('Baluno','Zamboanga City',1),
+ ('Boalan','Zamboanga City',1),('Bolong','Zamboanga City',1),('Buenavista','Zamboanga City',1),
+ ('Bunguiao','Zamboanga City',1),('Busay','Zamboanga City',1),('Cabaluay','Zamboanga City',1),
+ ('Cacao','Zamboanga City',1),('Calabasa','Zamboanga City',1),('Calarian','Zamboanga City',1),
+ ('Camino Nuevo','Zamboanga City',1),('Campo Islam','Zamboanga City',1),('Canelar','Zamboanga City',1),
+ ('Capisan','Zamboanga City',1),('Cawit','Zamboanga City',1),('Culianan','Zamboanga City',1),
+ ('Curuan','Zamboanga City',1),('Dita','Zamboanga City',1),('Divisoria','Zamboanga City',1),
+ ('Dulian (Upper Bunguiao)','Zamboanga City',1),('Dulian (Upper Pasonanca)','Zamboanga City',1),
+ ('Guisao','Zamboanga City',1),('Guiwan','Zamboanga City',1),('Isla Vista','Zamboanga City',1),
+ ('Kasanyangan','Zamboanga City',1),('La Paz','Zamboanga City',1),('Labuan','Zamboanga City',1),
+ ('Lamisahan','Zamboanga City',1),('Landang Gua','Zamboanga City',1),('Landang Laum','Zamboanga City',1),
+ ('Lanzones','Zamboanga City',1),('Lapakan','Zamboanga City',1),('Latuan','Zamboanga City',1),
+ ('Licomo','Zamboanga City',1),('Limaong','Zamboanga City',1),('Lubigan','Zamboanga City',1),
+ ('Lumayang','Zamboanga City',1),('Lumbangan','Zamboanga City',1),('Lunzuran','Zamboanga City',1),
+ ('Maasin','Zamboanga City',1),('Malagutay','Zamboanga City',1),('Mampang','Zamboanga City',1),
+ ('Manalipa','Zamboanga City',1),('Mangusu','Zamboanga City',1),('Manicahan','Zamboanga City',1),
+ ('Mariki','Zamboanga City',1),('Mercedes','Zamboanga City',1),('Muti','Zamboanga City',1),
+ ('Pamucutan','Zamboanga City',1),('Pangapuyan','Zamboanga City',1),('Panubigan','Zamboanga City',1),
+ ('Pasilmogan','Zamboanga City',1),('Pasobolong','Zamboanga City',1),('Pasonanca','Zamboanga City',1),
+ ('Patalon','Zamboanga City',1),('Putik','Zamboanga City',1),('Quiniput','Zamboanga City',1),
+ ('Recodo','Zamboanga City',1),('Rio Hondo','Zamboanga City',1),('San Jose Cawa-Cawa','Zamboanga City',1),
+ ('San Jose Gusu','Zamboanga City',1),('San Roque','Zamboanga City',1),('Sangali','Zamboanga City',1),
+ ('Santa Barbara','Zamboanga City',1),('Santa Catalina','Zamboanga City',1),('Santa Maria','Zamboanga City',1),
+ ('Santo Niño','Zamboanga City',1),('Sibulao','Zamboanga City',1),('Sinubong','Zamboanga City',1),
+ ('Sinunuc','Zamboanga City',1),('Tagasilay','Zamboanga City',1),('Taguiti','Zamboanga City',1),
+ ('Talabaan','Zamboanga City',1),('Talisayan','Zamboanga City',1),('Taluksangay','Zamboanga City',1),
+ ('Tetuan','Zamboanga City',1),('Tigbalabag','Zamboanga City',1),('Tigtabon','Zamboanga City',1),
+ ('Tolosa','Zamboanga City',1),('Tugbungan','Zamboanga City',1),('Tulungatung','Zamboanga City',1),
+ ('Tumaga','Zamboanga City',1),('Tumalutab','Zamboanga City',1),('Tumba-Tutukan','Zamboanga City',1),
+ ('Victoria','Zamboanga City',1),('Vitali','Zamboanga City',1),('Zambowood','Zamboanga City',1),
+ ('Zone I','Zamboanga City',1),('Zone II','Zamboanga City',1),('Zone III','Zamboanga City',1),
+ ('Zone IV','Zamboanga City',1);
+
 INSERT IGNORE INTO roles (id, code, name) VALUES
  (1,'super_admin','Super Admin'),(2,'doctor','Doctor'),(3,'nurse','Nurse / Midwife'),
  (4,'receptionist','Barangay Health Worker / Receptionist'),(5,'resident','Resident / Patient');
@@ -442,6 +522,8 @@ INSERT IGNORE INTO system_settings (setting_key, setting_value) VALUES
  ('center_email',''),
  ('booking_window_days','30'),
  ('cancel_hours_before','2'),
+ ('same_day_cutoff_min','30'),
+ ('max_active_appointments','3'),
  ('session_timeout_min','30'),
  ('emergency_note','Emergency? Do not wait for an appointment. Go to the nearest hospital or call 911 right away.');
 

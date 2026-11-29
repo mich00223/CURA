@@ -23,12 +23,23 @@ if (is_post()) {
                     flash('warning', 'Please verify your mobile number to activate your account.');
                     redirect('verify.php');
                 }
-                $err = 'This account is deactivated. Please contact the health center.';
+                $err = $u['role'] === 'resident'
+                    ? 'Your resident account is pending approval. Please wait for the health center to review it.'
+                    : 'This staff account is deactivated. Please contact the Super Admin.';
             } else {
                 session_regenerate_id(true);
                 $_SESSION['uid'] = (int) $u['id'];
                 $_SESSION['last'] = time();
                 $_SESSION['csrf'] = bin2hex(random_bytes(32));
+                if (!empty($_POST['remember'])) {
+                    setcookie(session_name(), session_id(), [
+                        'expires' => time() + 30 * 86400,
+                        'path' => BASE_PATH !== '' ? BASE_PATH . '/' : '/',
+                        'httponly' => true,
+                        'samesite' => 'Lax',
+                        'secure' => !empty($_SERVER['HTTPS']),
+                    ]);
+                }
                 q('UPDATE users SET failed_attempts = 0, locked_until = NULL, last_login_at = NOW() WHERE id = ?', [$u['id']]);
                 audit('login', 'user', $u['id'], 'Login success', (int) $u['id']);
                 redirect('dashboard.php');
@@ -52,6 +63,7 @@ public_start('Log in', true);
     <?= input_field('Mobile number or email', 'identifier', $_POST['identifier'] ?? '', 'text', 'required autofocus autocomplete="username" placeholder="Mobile number or email"', false, $err) ?>
     <?= input_field('Password', 'password', '', 'password', 'required autocomplete="current-password"') ?>
   </div>
+  <div class="auth-options"><label class="check"><input type="checkbox" name="remember" value="1"><span>Remember me for 30 days</span></label><a class="authlink" href="<?= url('forgot.php') ?>">Forgot password?</a></div>
   <button class="btn lg mt" type="submit" style="width:100%;justify-content:center">Log in</button>
 </form>
 </div>
