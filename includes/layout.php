@@ -5,6 +5,12 @@ function icon(string $name, int $size = 18): string
 {
     static $paths = [
         'home' => '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+        'house' => '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+        'key' => '<circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9M17 6l3 3m-6 0 3 3"/>',
+        'building' => '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-4h6v4M8 7h1m6 0h1M8 11h1m6 0h1"/>',
+        'more' => '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+        'check' => '<path d="m5 12 4 4L19 6"/>',
+        'minus' => '<path d="M5 12h14"/>',
         'calendar' => '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
         'users' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
         'user' => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
@@ -119,6 +125,7 @@ function page_start(string $title, array $opts = []): void
     $adminDashboard = !empty($opts['admin_dashboard']);
 
     echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
+    echo '<script>(function(){try{var t=localStorage.getItem("cura_theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){}}())</script>';
     echo '<title>' . e($title) . ' · CURA</title><link rel="icon" type="image/svg+xml" href="' . e(url('assets/images/cura-icon.svg')) . '">';
     if ($refresh) {
         echo '<meta http-equiv="refresh" content="30">';
@@ -130,6 +137,7 @@ function page_start(string $title, array $opts = []): void
     }
     echo '<link rel="stylesheet" href="' . e(url('assets/css/cinematic.css')) . '?v=5">';
     echo '<link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=5">';
+    echo '<link rel="stylesheet" href="' . e(url('assets/css/theme.css')) . '?v=2">';
     echo '</head>';
     echo '<body class="staff-page" data-base="' . e(BASE_PATH) . '" data-csrf="' . e(csrf_token()) . '">';
     echo '<div class="cura-atmosphere" aria-hidden="true"><span>' . icon('plus', 48) . '</span><span>' . icon('pill', 42) . '</span><span>' . icon('heart', 54) . '</span><span>' . icon('hexagon', 52) . '</span><span>' . icon('plus', 34) . '</span></div>';
@@ -167,15 +175,24 @@ function page_start(string $title, array $opts = []): void
 
 function page_end(): void
 {
-    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=6"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=2"></script><script src="' . e(url('assets/js/forms.js')) . '?v=5"></script></body></html>';
+    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=8"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=2"></script><script src="' . e(url('assets/js/forms.js')) . '?v=5"></script></body></html>';
 }
 
 function public_start(string $title, bool $showLinks = false): void
 {
     $center = setting('center_name', 'Barangay Health Center');
-    $authPage = in_array($title, ['Log in', 'Create account', 'Verify mobile number', 'Forgot password', 'Reset password', 'Account created'], true);
+    $authPage = $title === 'Log in';
+    $registerPage = $title === 'Create account';
     echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
-    echo '<title>' . e($title) . ' · CURA</title><link rel="icon" type="image/svg+xml" href="' . e(url('assets/images/cura-icon.svg')) . '"><link rel="stylesheet" href="' . e(url('assets/css/cura.css')) . '?v=6"><link rel="stylesheet" href="' . e(url('assets/css/cinematic.css')) . '?v=5"><link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=5"></head>';
+    echo '<title>' . e($title) . ' · CURA</title><link rel="icon" type="image/svg+xml" href="' . e(url('assets/images/cura-icon.svg')) . '">';
+    echo '<script>(function(){try{var t=localStorage.getItem("cura_theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){}}())</script>';
+    echo '<link rel="stylesheet" href="' . e(url('assets/css/cura.css')) . '?v=7"><link rel="stylesheet" href="' . e(url('assets/css/cinematic.css')) . '?v=6"><link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=6"><link rel="stylesheet" href="' . e(url('assets/css/theme.css')) . '?v=2"></head>';
+    if ($registerPage) {
+        echo '<body class="public-page register-public-page" data-base="' . e(BASE_PATH) . '" data-csrf="' . e(csrf_token()) . '"><header class="register-navbar"><a class="brand" href="' . e(url('index.php')) . '"><img class="cura-logo cura-logo-full cura-logo-dark" src="' . e(url('assets/images/cura-logo-dark.svg')) . '" alt="CURA" width="168" height="60"><img class="cura-logo cura-logo-full cura-logo-light" src="' . e(url('assets/images/cura-logo-light.svg')) . '" alt="CURA" width="168" height="60"></a><nav><a href="' . e(url('index.php')) . '">Back to home</a><a href="' . e(url('login.php')) . '">Sign in</a></nav></header><main class="register-main">';
+        foreach ($_SESSION['flash'] ?? [] as $flash) echo '<div class="toast show ' . e($flash['t']) . '" role="alert">' . e($flash['m']) . '</div>';
+        unset($_SESSION['flash']);
+        return;
+    }
     echo '<body class="' . ($authPage ? 'auth-page auth-split-page' : 'public-page') . '" data-base="' . e(BASE_PATH) . '" data-csrf="' . e(csrf_token()) . '">';
     if ($authPage) {
         echo '<div class="auth-shell"><aside class="auth-form-panel"><header class="auth-panel-header"><a class="brand" href="' . e(url('index.php')) . '"><img class="cura-logo cura-logo-full cura-logo-dark" src="' . e(url('assets/images/cura-logo-dark.svg')) . '" alt="CURA" width="168" height="60"><img class="cura-logo cura-logo-full cura-logo-light" src="' . e(url('assets/images/cura-logo-light.svg')) . '" alt="CURA" width="168" height="60"></a><a class="auth-back-home" href="' . e(url('index.php')) . '">Back to home</a></header><div class="auth-form-scroll"><main class="auth-form-content">';
@@ -204,11 +221,15 @@ function public_start(string $title, bool $showLinks = false): void
 
 function public_end(): void
 {
-    $authScripts = ['login.php','register.php','verify.php','forgot.php','reset.php','registration_success.php'];
+    $authScripts = ['login.php'];
     $script = basename((string) $_SERVER['SCRIPT_NAME']);
+    if ($script === 'register.php') {
+        echo '</main><script src="' . e(url('assets/js/cura.js')) . '?v=8"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=3"></script><script src="' . e(url('assets/js/forms.js')) . '?v=6"></script></body></html>';
+        return;
+    }
     if (in_array($script, $authScripts, true)) {
         echo '</main></div><footer class="auth-panel-footer"><span>© CURA, Barangay Health Center</span><nav><a href="' . e(url('privacy.php')) . '">Privacy</a><a href="' . e(url('index.php')) . '#help">Help</a></nav></footer></aside>';
-        echo '<aside class="auth-art-panel" aria-label="CURA care journey"><div class="auth-art-glow"></div><svg class="care-journey" viewBox="0 0 720 760" aria-hidden="true"><defs><linearGradient id="journeyViolet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#4c1d95"/></linearGradient><radialGradient id="journeyOrb"><stop offset="0" stop-color="#fff7ed"/><stop offset=".25" stop-color="#ffb86b"/><stop offset="1" stop-color="#ff8a5b"/></radialGradient><filter id="orbGlow"><feGaussianBlur stdDeviation="10"/></filter></defs><path d="M-80 590 C120 440 280 720 430 560 C580 400 520 220 760 170" fill="none" stroke="#34225f" stroke-width="110" stroke-linecap="round" opacity=".42"/><path d="M-80 590 C120 440 280 720 430 560 C580 400 520 220 760 170" fill="none" stroke="url(#journeyViolet)" stroke-width="72" stroke-linecap="round"/><path d="M-80 590 C120 440 280 720 430 560 C580 400 520 220 760 170" fill="none" stroke="#e9d5ff" stroke-width="3" stroke-dasharray="8 18" opacity=".7"/><circle cx="430" cy="560" r="28" fill="#ffb86b" opacity=".5" filter="url(#orbGlow)"/><circle cx="430" cy="560" r="14" fill="url(#journeyOrb)"><animateMotion dur="12s" repeatCount="indefinite" path="M-510 30 C-310 -120 -150 160 0 0 C150 -160 90 -340 330 -390"/></circle><g class="health-float heart" fill="none" stroke="#d8b4fe" stroke-width="3"><path d="M105 180c-28-26-62 12-30 38l30 26 30-26c32-26-2-64-30-38z"/></g><g class="health-float cross" fill="none" stroke="#ffb86b" stroke-width="4"><path d="M610 300h44v44h-44z"/><path d="M632 288v68M600 322h64"/></g><g class="health-float pill" fill="none" stroke="#c4b5fd" stroke-width="3"><rect x="90" y="430" width="72" height="34" rx="17" transform="rotate(-28 126 447)"/><path d="M126 431v35"/></g></svg><div class="auth-art-card"><div class="auth-art-card-icon">' . icon('heart', 22) . '</div><p>One place for health records, appointments, and reminders.</p><div class="auth-art-bullets"><span>' . icon('calendar', 16) . 'Appointments</span><span>' . icon('file', 16) . 'Health records</span><span>' . icon('bell', 16) . 'Reminders</span></div></div></aside></div><script src="' . e(url('assets/js/cura.js')) . '?v=7"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=3"></script><script src="' . e(url('assets/js/forms.js')) . '?v=6"></script></body></html>';
+        echo '<aside class="auth-art-panel" aria-label="CURA health pulse artwork"><div class="auth-art-glow"></div><svg class="care-journey ecg-art" viewBox="0 0 720 760" aria-hidden="true"><defs><linearGradient id="ecgLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa"/><stop offset=".55" stop-color="#f6c177"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient><filter id="ecgGlow"><feGaussianBlur stdDeviation="7"/></filter></defs><ellipse cx="450" cy="390" rx="210" ry="210" fill="none" stroke="#c4b5fd" stroke-width="2" opacity=".12"/><ellipse cx="450" cy="390" rx="170" ry="170" fill="none" stroke="#c4b5fd" stroke-width="2" opacity=".16"/><ellipse cx="450" cy="390" rx="130" ry="130" fill="none" stroke="#f6c177" stroke-width="2" opacity=".12"/><path d="M40 430H170l46-30 38 52 38-150 50 238 44-110 40 0 38-42 38 42h162" fill="none" stroke="#8b5cf6" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity=".18" filter="url(#ecgGlow)"/><path d="M40 430H170l46-30 38 52 38-150 50 238 44-110 40 0 38-42 38 42h162" fill="none" stroke="url(#ecgLine)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="stroke-dasharray" values="0 900;900 0" dur="5s" repeatCount="indefinite"/></path><g class="health-float"><circle cx="130" cy="170" r="34" fill="#fff" opacity=".07"/><path d="M130 188c-22-20-47 9-23 29l23 20 23-20c24-20-1-49-23-29z" fill="none" stroke="#d8b4fe" stroke-width="3"/></g></svg><div class="auth-art-card"><div class="auth-art-card-icon">' . icon('heart', 22) . '</div><p>Your health center, always with you.</p><div class="auth-art-bullets"><span>' . icon('calendar', 16) . 'Next appointment: Tue 9:00 AM</span><span>' . icon('list', 16) . 'Queue number 12</span><span>' . icon('bell', 16) . 'Immunization reminder</span></div></div></aside></div><script src="' . e(url('assets/js/cura.js')) . '?v=8"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=3"></script><script src="' . e(url('assets/js/forms.js')) . '?v=6"></script></body></html>';
         return;
     }
     echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=6"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=2"></script><script src="' . e(url('assets/js/forms.js')) . '?v=5"></script></body></html>';

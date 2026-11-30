@@ -27,9 +27,11 @@
   var darkToggle = $('#darkModeToggle');
   if (darkToggle) {
     var savedTheme = localStorage.getItem('cura_theme');
-    if (savedTheme === 'light') document.body.classList.add('light-mode');
+    var initialTheme = savedTheme || (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    document.documentElement.dataset.theme = initialTheme;
+    document.body.classList.toggle('light-mode', initialTheme === 'light');
     function syncThemeButton() {
-      var isLight = document.body.classList.contains('light-mode');
+      var isLight = document.documentElement.dataset.theme === 'light';
       darkToggle.setAttribute('aria-pressed', isLight ? 'true' : 'false');
       darkToggle.setAttribute('aria-label', isLight ? 'Switch to dark theme' : 'Switch to light theme');
       darkToggle.setAttribute('title', isLight ? 'Switch to dark theme' : 'Switch to light theme');
@@ -37,7 +39,9 @@
     }
     syncThemeButton();
     darkToggle.addEventListener('click', function () {
-      var isLight = document.body.classList.toggle('light-mode');
+      var isLight = document.documentElement.dataset.theme !== 'light';
+      document.documentElement.dataset.theme = isLight ? 'light' : 'dark';
+      document.body.classList.toggle('light-mode', isLight);
       localStorage.setItem('cura_theme', isLight ? 'light' : 'dark');
       syncThemeButton();
     });
@@ -383,50 +387,219 @@
     }, 4000);
   };
 
-  // Registration wizard: local progress, smart follow-ups and parallax artwork
-  var middleInitial = $('input[name="middle_initial"]');
+  var registrationForm = $('#registerForm');
+  var middleInitial = registrationForm && $('input[name="middle_initial"]', registrationForm);
   if (middleInitial) middleInitial.addEventListener('input', function () {
     middleInitial.value = middleInitial.value.slice(0, 1).toUpperCase();
   });
-  var wizard = $('[data-registration-wizard]');
-  if (wizard) {
-    try {
-      var saved = JSON.parse(sessionStorage.getItem('cura_registration') || '{}');
-      Object.keys(saved).forEach(function (name) {
-        var control = wizard.elements[name];
-        if (!control || /^(password|password2|consent)$/.test(name)) return;
-        if (control instanceof RadioNodeList) {
-          Array.from(control).forEach(function (item) { item.checked = item.value === saved[name]; });
-        } else if ('value' in control) control.value = saved[name];
-      });
-    } catch (_) {}
-    wizard.addEventListener('input', function () {
-      var data = {};
-      Array.from(wizard.elements).forEach(function (control) {
-        if (!control.name || /^(password|password2|consent|_csrf)$/.test(control.name)) return;
-        if (control.type === 'radio') { if (control.checked) data[control.name] = control.value; }
-        else if (control.type === 'checkbox') data[control.name] = control.checked ? '1' : '';
-        else data[control.name] = control.value;
-      });
-      try { sessionStorage.setItem('cura_registration', JSON.stringify(data)); } catch (_) {}
+  var livingInputs = $$('input[name="living_situation"]');
+  function setAreaControls(area, disabled, clearValues) {
+    $$('input,select,textarea', area).forEach(function (control) {
+      if (clearValues) {
+        if (control.type === 'radio' || control.type === 'checkbox') control.checked = false;
+        else control.value = '';
+        if (control.tagName === 'SELECT') control.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      control.disabled = disabled;
+      var trigger = control.closest('.form-field');
+      trigger = trigger && $('.select-trigger', trigger);
+      if (trigger) {
+        trigger.disabled = disabled;
+        trigger.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+      }
     });
   }
-  var livingInputs = $$('input[name="living_situation"]');
-  function syncLivingSituation() {
+  function revealPanel(panel, visible) {
+    if (panel._hideTimer) {
+      window.clearTimeout(panel._hideTimer);
+      panel._hideTimer = 0;
+    }
+    if (visible) {
+      panel.hidden = false;
+      panel.inert = false;
+      window.requestAnimationFrame(function () { panel.classList.add('is-open'); });
+    } else {
+      panel.classList.remove('is-open');
+      panel.inert = true;
+      panel._hideTimer = window.setTimeout(function () {
+        if (!panel.classList.contains('is-open')) panel.hidden = true;
+      }, reduceMotion ? 0 : 210);
+    }
+  }
+  function clearFieldError(name) {
+    var error = $('[data-error-for="' + name + '"]');
+    if (error) {
+      error.hidden = true;
+      error.replaceChildren();
+    }
+  }
+  function showFieldError(name, message) {
+    var error = $('[data-error-for="' + name + '"]');
+    if (!error) return;
+    var alertIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    alertIcon.setAttribute('viewBox', '0 0 24 24');
+    alertIcon.setAttribute('width', '15');
+    alertIcon.setAttribute('height', '15');
+    alertIcon.setAttribute('fill', 'none');
+    alertIcon.setAttribute('stroke', 'currentColor');
+    alertIcon.setAttribute('stroke-width', '1.75');
+    alertIcon.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    path.setAttribute('cx', '12');
+    path.setAttribute('cy', '12');
+    path.setAttribute('r', '10');
+    alertIcon.appendChild(path);
+    var mark = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    mark.setAttribute('d', 'M12 8v4m0 4h.01');
+    alertIcon.appendChild(mark);
+    var text = document.createElement('span');
+    text.textContent = message;
+    error.replaceChildren(alertIcon, text);
+    error.hidden = false;
+  }
+  function syncRequiredRadioGroup(fieldset, enabled) {
+    var name = fieldset.dataset.requiredGroup;
+    var inputs = $$('input[type="radio"]', fieldset);
+    var selected = inputs.some(function (input) { return input.checked; });
+    var message = name === 'families_count' ? 'Choose how many families live in this house.' :
+      (name === 'family_label' ? 'Choose which family you are.' :
+        (name === 'own_family_with_you' ? 'Choose whether your own family is staying with you.' : 'Choose how long you will stay.'));
+    inputs.forEach(function (input) {
+      input.disabled = !enabled;
+      input.required = enabled;
+      input.setCustomValidity(enabled && !selected ? message : '');
+      var chip = input.closest('.choice-chip');
+      if (chip) chip.classList.toggle('is-selected', input.checked);
+    });
+  }
+  function syncFamilyLabel(clearInactive) {
+    var count = $('input[name="families_count"]:checked');
+    var area = $('[data-family-label]');
+    if (!area) return;
+    var housingSituation = $('input[name="living_situation"]:checked');
+    var housingVisible = !!housingSituation && ['owner', 'renter'].indexOf(housingSituation.value) >= 0;
+    var visible = housingVisible && !!count && count.value !== '1';
+    area.hidden = !visible;
+    syncRequiredRadioGroup(area, visible);
+    if (!visible && clearInactive) area.querySelectorAll('input[name="family_label"]').forEach(function (input) { input.checked = false; });
+    if (!visible && clearInactive) clearFieldError('family_label');
+  }
+  function syncOwnFamily(clearInactive) {
+    var ownFamily = $('input[name="own_family_with_you"]:checked');
+    var area = $('[data-own-family]');
+    if (!area) return;
+    var visible = !!ownFamily && ownFamily.value === 'yes' && !area.closest('[data-follow]').hidden;
+    area.hidden = !visible;
+    var count = $('input[name="own_family_count"]', area);
+    if (count) {
+      if (!visible && clearInactive) count.value = '';
+      count.disabled = !visible;
+      count.required = visible;
+      count.setCustomValidity(visible && !count.value ? 'Choose how many of you are staying (1 to 10).' : '');
+    }
+    if (!visible && clearInactive) clearFieldError('own_family_count');
+  }
+  function syncLivingSituation(clearInactive) {
     var selected = livingInputs.find(function (input) { return input.checked; });
     var key = selected ? selected.value : '';
+    livingInputs.forEach(function (input) {
+      input.setCustomValidity(selected ? '' : 'Choose your living situation.');
+    });
+    livingInputs.forEach(function (input) {
+      var chip = input.closest('.living-chip');
+      if (chip) chip.classList.toggle('is-selected', input.checked);
+    });
     $$('[data-follow]').forEach(function (area) {
       var keys = (area.getAttribute('data-follow') || '').split(/\s+/);
-      area.hidden = keys.indexOf(key) < 0;
+      var active = keys.indexOf(key) >= 0;
+      var wasActive = area.dataset.active === 'true';
+      if (!active) setAreaControls(area, true, clearInactive && wasActive);
+      else setAreaControls(area, false, false);
+      $$('fieldset[data-required-group]', area).forEach(function (fieldset) {
+        syncRequiredRadioGroup(fieldset, active);
+      });
+      area.dataset.active = active ? 'true' : 'false';
+      revealPanel(area, active);
+    });
+    var situationError = $('#living-situation-error');
+    if (situationError && selected) {
+      situationError.hidden = true;
+      situationError.replaceChildren();
+    }
+    syncFamilyLabel(clearInactive);
+    syncOwnFamily(clearInactive);
+    var duration = $('input[name="stay_duration"]:checked');
+    var longStayNote = $('[data-long-stay-note]');
+    if (longStayNote) longStayNote.hidden = key !== 'temporary' || !duration || duration.value !== 'more_than_six_months';
+  }
+  livingInputs.forEach(function (input) { input.addEventListener('change', function () { syncLivingSituation(true); }); });
+  $$('input[name="families_count"]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      syncFamilyLabel(true);
+      clearFieldError('families_count');
+    });
+  });
+  $$('fieldset[data-required-group] input[type="radio"]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      syncRequiredRadioGroup(input.closest('fieldset'), true);
+      clearFieldError(input.closest('fieldset').dataset.requiredGroup);
+    });
+  });
+  $$('input[name="living_situation"]').forEach(function (input) {
+    input.addEventListener('invalid', function () {
+      showFieldError('living_situation', 'Choose your living situation.');
+    });
+  });
+  $$('fieldset[data-required-group] input[type="radio"]').forEach(function (input) {
+    input.addEventListener('invalid', function () {
+      var name = input.closest('fieldset').dataset.requiredGroup;
+      var messages = {
+        families_count: 'Choose how many families live in this house.',
+        family_label: 'Choose which family you are.',
+        own_family_with_you: 'Choose whether your own family is staying with you.',
+        stay_duration: 'Choose how long you will stay.'
+      };
+      showFieldError(name, messages[name]);
+    });
+  });
+  $$('input[name="own_family_with_you"]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      syncOwnFamily(true);
+      clearFieldError('own_family_with_you');
+    });
+    var ownFamilyCountInput = $('input[name="own_family_count"]');
+    if (ownFamilyCountInput) {
+      ownFamilyCountInput.addEventListener('input', function () {
+        if (ownFamilyCountInput.value !== '') ownFamilyCountInput.setCustomValidity('');
+        clearFieldError('own_family_count');
+      });
+    }
+  });
+  $$('input[name="stay_duration"]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      var selected = $('input[name="stay_duration"]:checked');
+      var note = $('[data-long-stay-note]');
+      if (note) note.hidden = !selected || selected.value !== 'more_than_six_months';
+      clearFieldError('stay_duration');
+    });
+  });
+  $$('input[name="family_label"], input[name="own_family_count"], select[name="relation_to_head"]').forEach(function (input) {
+    input.addEventListener('change', function () { clearFieldError(input.name); });
+    input.addEventListener('input', function () { clearFieldError(input.name); });
+  });
+  if (registrationForm) {
+    registrationForm.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-step]');
+      if (!button) return;
+      var input = $('input[name="own_family_count"]');
+      if (!input || input.disabled) return;
+      var next = Number(input.value || 1) + Number(button.dataset.step || 0);
+      input.value = String(Math.min(10, Math.max(1, next)));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
     });
   }
-  livingInputs.forEach(function (input) { input.addEventListener('change', syncLivingSituation); });
-  syncLivingSituation();
-  var ownFamily = $('select[name="own_family_with_you"]');
-  if (ownFamily) ownFamily.addEventListener('change', function () {
-    var area = $('[data-own-family]');
-    if (area) area.hidden = ownFamily.value !== 'yes';
-  });
+  syncLivingSituation(false);
   var art = $('.auth-art-panel'), journey = $('.care-journey');
   if (art && journey && !reduceMotion) {
     art.addEventListener('mousemove', function (event) {

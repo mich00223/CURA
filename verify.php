@@ -21,9 +21,10 @@ if (is_post()) {
                 // Existing walk-in record for the same person? Link it instead of creating a duplicate profile.
                 $walk = $pend ? row('SELECT id FROM patients WHERE user_id IS NULL AND first_name = ? AND last_name = ? AND birth_date = ? ORDER BY id LIMIT 1', [$pend['first_name'], $pend['last_name'], $pend['birth_date']]) : null;
                 if ($walk) {
+                    q('UPDATE residents SET patient_id = ? WHERE user_id = ?', [$walk['id'], $u['id']]);
                     q('DELETE FROM patients WHERE id = ?', [$pend['id']]);
-                    q('UPDATE patients SET user_id = ?, middle_name = ?, suffix = ?, mobile = ?, email = ?, address = ?, purok = ?, barangay = ?, civil_status = ?, emergency_name = ?, emergency_mobile = ?, emergency_relation = ?, consent_at = ? WHERE id = ?',
-                        [$u['id'], $pend['middle_name'], $pend['suffix'], $pend['mobile'], $pend['email'], $pend['address'], $pend['purok'], $pend['barangay'], $pend['civil_status'], $pend['emergency_name'], $pend['emergency_mobile'], $pend['emergency_relation'], $pend['consent_at'], $walk['id']]);
+                    q('UPDATE patients SET user_id = ?, middle_name = ?, suffix = ?, mobile = ?, email = ?, address = ?, purok = ?, barangay = ?, civil_status = ?, emergency_name = ?, emergency_mobile = ?, emergency_relation = ?, household_id = ?, family_unit_id = ?, household_role = ?, living_situation = ?, relation_to_head = ?, stay_duration = ?, household_head_name = ?, own_family_with_you = ?, own_family_count = ?, place_manager = ?, other_living = ?, consent_at = ? WHERE id = ?',
+                        [$u['id'], $pend['middle_name'], $pend['suffix'], $pend['mobile'], $pend['email'], $pend['address'], $pend['purok'], $pend['barangay'], $pend['civil_status'], $pend['emergency_name'], $pend['emergency_mobile'], $pend['emergency_relation'], $pend['household_id'], $pend['family_unit_id'], $pend['household_role'], $pend['living_situation'], $pend['relation_to_head'], $pend['stay_duration'], $pend['household_head_name'], $pend['own_family_with_you'], $pend['own_family_count'], $pend['place_manager'], $pend['other_living'], $pend['consent_at'], $walk['id']]);
                 }
                 q('UPDATE users SET is_active = 1, mobile_verified_at = NOW() WHERE id = ?', [$u['id']]);
                 notify((int) $u['id'], 'Registration successful', 'Welcome to CURA! Your account is ready.', 'dashboard.php');

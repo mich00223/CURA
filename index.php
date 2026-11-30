@@ -161,6 +161,7 @@ $daysForDisplay = array_merge(array_slice($days, 1), ['Sunday']);
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>(function(){try{var t=localStorage.getItem("cura_theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){}}())</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Find local health services, clinic hours, announcements, and online appointments with CURA at <?= e($center) ?>.">
@@ -173,6 +174,7 @@ $daysForDisplay = array_merge(array_slice($days, 1), ['Sunday']);
   <link rel="stylesheet" href="<?= url('assets/css/cura.css') ?>?v=6">
   <link rel="stylesheet" href="<?= url('assets/css/cinematic.css') ?>?v=5">
   <link rel="stylesheet" href="<?= url('assets/css/public-overview.css') ?>?v=1">
+  <link rel="stylesheet" href="<?= url('assets/css/theme.css') ?>?v=1">
 </head>
 <body class="public-page overview-page" data-base="<?= e(BASE_PATH) ?>">
 <a class="skip-link" href="#main">Skip to content</a>

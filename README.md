@@ -20,6 +20,7 @@ XAMPP with **PHP 8.2+**, Apache, MySQL/MariaDB. Extensions `pdo_mysql`, `mbstrin
 3. Open **XAMPP Control Panel** → click **Start** for **Apache** and **MySQL**.
 4. Open **http://localhost/phpmyadmin** → *Import* tab → choose `C:\xampp\htdocs\cura\database\cura.sql` → **Import**.
    (The file creates the database `cura` and all tables. It does not delete existing data.)
+   For an existing installation, also run `database\migrations\20261130_registration_residents.sql` once to add resident registration records and backfill existing linked residents.
    For a local dashboard preview, import `database\dashboard_demo.sql` into the same `cura` database after the schema. It adds 30 synthetic patients, 50 appointments, visit history, and 12 medicines (20 medicines total). **Never import this demo dataset into a production or real-patient database.**
 5. In `C:\xampp\htdocs\cura\`, **copy `.env.example` and rename the copy to `.env`**
    (Windows tip: enable *View → File name extensions*; the name must be exactly `.env`).
@@ -70,7 +71,7 @@ OTP rules: 6 digits, expires in 5 minutes, 60-second resend cooldown, 5 wrong at
 All permissions are enforced **in PHP on the server** (`includes/bootstrap.php` → `PERMS`), not by hiding buttons. Every POST needs a CSRF token; SQL uses PDO prepared statements; output is escaped.
 
 ## 6. How the workflow is connected
-Register → OTP → `users` + `patients` (same person, one Patient ID; a matching walk-in record is **linked**, not duplicated) →
+Register → OTP → `users` + `patients` + `residents` (same person, one Patient ID; a matching walk-in record is **linked**, not duplicated) →
 Book (`appointments`, slot capacity checked under a database lock) → staff dashboard → Confirm → Check-in (`visits` = queue) →
 Nurse: vitals (`vital_signs`, flags, urgent alert) → Forward → Doctor: `consultations` + `diagnoses` + `prescriptions` (+ referrals, follow-up auto-appointment) → Finalize →
 Dispensing (FEFO batches, no expired stock, partial allowed, `inventory_transactions`) → Resident sees record, prescription, follow-up → Reports read the same tables.
@@ -88,7 +89,7 @@ Privacy notice page, consent recorded at registration, minimum data, role-based 
 ## 9. Testing checklist (do in order)
 1. `check.php` passes → `setup.php` creates Super Admin → login works; wrong password shows an error; 5 wrong passwords lock for 15 min.
 2. Super Admin → *User Accounts*: create a Doctor and a Nurse (and a Receptionist). Log in as each with the temporary password → forced to change it.
-3. Log out. *Register* a resident (use `09171234567`) → OTP shown on screen (test mode) → verify → login. Try: wrong OTP, expired OTP (wait 5 min), same mobile again (blocked), resend before 60 s (blocked).
+3. Run `C:\xampp\php\php.exe tests\register_login_test.php` to test every living situation, household/family links, stale follow-up handling, and email/09/+63/wrong-password login behavior. Then log out. *Register* a resident (use `09171234567`) → OTP shown on screen (test mode) → verify → login. Try: wrong OTP, expired OTP (wait 5 min), same mobile again (blocked), resend before 60 s (blocked).
 4. Resident → *Book Appointment* (pick a weekday date) → submit. Appears under *Pending* for Receptionist/Admin (Appointments page + bell notification).
 5. Receptionist → *Confirm*. Try booking the same slot until capacity is full → "not available". Reschedule and cancel (reason required).
 6. On the appointment's date: *Check in* (today only) → patient appears in **Queue** with a number. Also test **Walk-in**.
