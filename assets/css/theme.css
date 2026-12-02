@@ -88,12 +88,244 @@ input,textarea,select,.form-field,.field-control,.follow-select,.living-chip,
 :root[data-theme="light"] .cura-logo-light { display:inline!important; }
 
 .public-page,.overview-page,.staff-page { width:100%;min-height:100%;background:var(--bg)!important; }
-.public-container { width:min(calc(100% - clamp(32px,8vw,128px)),1600px)!important; }
+.public-container {
+  box-sizing:border-box;
+  width:100%!important;
+  max-width:1600px;
+  margin-inline:auto;
+  padding-inline:clamp(16px,4vw,64px);
+}
 .main,.content { width:100%;max-width:none!important; }
 .overview-header,.public-footer,.public-section,.hero-section,.stats-strip,.portal-section,.faq-section,.contact-section { background:var(--section-bg)!important; }
 .auth-split-page { background:var(--bg)!important; }
 .auth-form-panel { background:var(--surface)!important; }
 .auth-art-panel { background:var(--gradient)!important; }
+
+body.staff-page {
+  --staff-sidebar-width:264px;
+  overflow-x:hidden;
+}
+body.staff-page > .main {
+  box-sizing:border-box;
+  width:calc(100% - var(--staff-sidebar-width));
+  min-width:0;
+  margin-left:var(--staff-sidebar-width);
+  transition:width 240ms ease,margin-left 240ms ease;
+}
+body.staff-page > .main.nolayout {
+  width:100%;
+  margin-left:0;
+}
+body.staff-page .topbar {
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+}
+body.staff-page .content {
+  box-sizing:border-box;
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+  max-width:none!important;
+  margin-inline:auto;
+  padding:clamp(16px,2.2vw,40px);
+}
+body.staff-page .admin-dashboard,
+body.staff-page .kpi-grid,
+body.staff-page .admin-stat-grid,
+body.staff-page .chart-grid,
+body.staff-page .dashboard-lower-grid {
+  min-width:0;
+}
+body.staff-page .kpi-grid {
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  align-items:stretch;
+  gap:20px;
+}
+body.staff-page .admin-stat-grid {
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  align-items:stretch;
+  gap:20px;
+}
+body.staff-page .chart-grid,
+body.staff-page .dashboard-lower-grid {
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  align-items:stretch;
+  gap:22px;
+}
+body.staff-page .chart-widget {
+  grid-column:span 6;
+}
+body.staff-page .dashboard-lower-grid > .dashboard-widget {
+  grid-column:span 4;
+  align-self:stretch;
+}
+body.staff-page .dashboard-table {
+  width:100%;
+  min-width:0;
+  table-layout:fixed;
+}
+body.staff-page .tw {
+  overflow-x:clip;
+  overflow-y:auto;
+}
+body.staff-page .tw table {
+  width:100%;
+  max-width:100%;
+}
+body.staff-page .tw th,
+body.staff-page .tw td {
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+body.staff-page .tw .nowrap {
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+body.staff-page .chart-frame {
+  width:100%;
+  max-width:100%;
+}
+body.staff-page.sidebar-collapsed {
+  --staff-sidebar-width:72px;
+}
+body.staff-page.sidebar-collapsed .sidebar {
+  width:72px;
+}
+body.staff-page.sidebar-collapsed > .main {
+  width:calc(100% - 72px);
+  margin-left:72px;
+}
+
+.overview-page .public-section.public-container,
+.overview-page .hero-section {
+  position:relative;
+  isolation:isolate;
+  background:transparent!important;
+}
+.overview-page .public-section.public-container::before,
+.overview-page .hero-section::before {
+  position:absolute;
+  z-index:-1;
+  top:0;
+  bottom:0;
+  left:50%;
+  width:100vw;
+  transform:translateX(-50%);
+  background:var(--section-bg);
+  content:"";
+  pointer-events:none;
+}
+.overview-page .public-section {
+  padding-block:96px;
+}
+.overview-page .stats-grid {
+  margin-block:0 96px;
+}
+.overview-page .faq-contact-section {
+  display:grid;
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+  align-items:stretch;
+  gap:24px;
+  padding-block:96px;
+  background:var(--section-bg);
+}
+.overview-page .faq-contact-section > .public-section {
+  min-width:0;
+  padding-block:0;
+  border:0;
+  background:transparent!important;
+}
+.overview-page .faq-contact-section > .public-section::before {
+  display:none;
+}
+.overview-page .faq-contact-section #faq .faq-layout {
+  grid-template-columns:minmax(0,1fr);
+  gap:22px;
+}
+
+@media (min-width:2001px) {
+  body.staff-page .content {
+    max-width:1920px!important;
+  }
+}
+@media (min-width:1024px) and (max-width:1599px) {
+  body.staff-page .admin-stat-grid {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+}
+@media (max-width:1023px) {
+  body.staff-page {
+    --staff-sidebar-width:0px;
+  }
+  body.staff-page > .main,
+  body.staff-page.sidebar-collapsed > .main {
+    width:100%;
+    margin-left:0;
+  }
+  body.staff-page .sidebar,
+  body.staff-page.sidebar-collapsed .sidebar {
+    width:min(84vw,320px);
+    transform:translateX(-100%);
+  }
+  body.staff-page.nav-open .sidebar {
+    transform:translateX(0);
+  }
+  body.staff-page .sidebar-collapse {
+    display:none;
+  }
+  body.staff-page.sidebar-collapsed .sidebar .brand > span,
+  body.staff-page.sidebar-collapsed .sidebar .nav-group-label,
+  body.staff-page.sidebar-collapsed .sidebar nav a > span,
+  body.staff-page.sidebar-collapsed .sidebar .logout > span {
+    display:initial;
+  }
+  body.staff-page.sidebar-collapsed .sidebar nav a,
+  body.staff-page.sidebar-collapsed .sidebar .logout {
+    justify-content:flex-start;
+    padding-inline:11px;
+  }
+  body.staff-page .iconbtn.menu {
+    display:inline-flex;
+  }
+  body.staff-page.nav-open .scrim {
+    position:fixed;
+    inset:0;
+    z-index:30;
+    display:block;
+    background:rgba(15,23,42,.42);
+  }
+  body.staff-page .kpi-grid,
+  body.staff-page .admin-stat-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  body.staff-page .dashboard-lower-grid > .dashboard-widget {
+    grid-column:span 6;
+  }
+}
+@media (max-width:1279px) {
+  .overview-page .faq-contact-section {
+    grid-template-columns:minmax(0,1fr);
+    gap:0;
+    padding-block:0;
+  }
+  .overview-page .faq-contact-section > .public-section {
+    padding-block:72px;
+  }
+}
+@media (max-width:767px) {
+  body.staff-page .kpi-grid,
+  body.staff-page .admin-stat-grid {
+    grid-template-columns:minmax(0,1fr);
+  }
+  body.staff-page .chart-widget,
+  body.staff-page .dashboard-lower-grid > .dashboard-widget {
+    grid-column:span 12;
+  }
+  body.staff-page .tw {
+    overflow-x:auto;
+  }
+}
 
 .register-public-page { overflow-x:hidden; }
 .register-public-page .register-navbar { position:sticky;top:0;z-index:30;height:72px;display:flex;align-items:center;justify-content:space-between;padding:12px clamp(20px,5vw,64px);border-bottom:1px solid var(--divider);backdrop-filter:blur(18px); }

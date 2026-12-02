@@ -174,7 +174,7 @@ $daysForDisplay = array_merge(array_slice($days, 1), ['Sunday']);
   <link rel="stylesheet" href="<?= url('assets/css/cura.css') ?>?v=6">
   <link rel="stylesheet" href="<?= url('assets/css/cinematic.css') ?>?v=5">
   <link rel="stylesheet" href="<?= url('assets/css/public-overview.css') ?>?v=1">
-  <link rel="stylesheet" href="<?= url('assets/css/theme.css') ?>?v=1">
+  <link rel="stylesheet" href="<?= url('assets/css/theme.css') ?>?v=3">
 </head>
 <body class="public-page overview-page" data-base="<?= e(BASE_PATH) ?>">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -355,45 +355,47 @@ $daysForDisplay = array_merge(array_slice($days, 1), ['Sunday']);
     </div>
   </section>
 
-  <section id="faq" class="public-section public-container">
-    <div class="faq-layout">
-      <div class="section-heading reveal"><div><p class="eyebrow">GOOD TO KNOW</p><h2>Frequently asked questions</h2><p>Quick answers to common questions. Still unsure? We’re happy to help.</p></div><a class="text-link" href="#contact">Contact the clinic <?= icon('arrow-up-right', 16) ?></a></div>
-      <div class="faq-list reveal">
-        <details><summary>Do I need an account to visit the clinic?<span>+</span></summary><p>No. You can visit the health center without an online account. An account makes it easier to book and view your records.</p></details>
-        <details><summary>Are consultations free?<span>+</span></summary><p>Consultations provided by the barangay health center are free. Some outside tests or services may have separate costs; please ask our team first.</p></details>
-        <details><summary>How do I book an appointment online?<span>+</span></summary><p>Create an account, verify your mobile number, sign in, and choose a service and available time.</p></details>
-        <details><summary>What if I don’t have a health card?<span>+</span></summary><p>That’s okay. Bring a valid ID if you have one, and our staff can guide you on what to do next.</p></details>
-        <details><summary>Can I change or cancel my appointment?<span>+</span></summary><p>Sign in to view your appointments. If you need help changing a booking, call or message the health center.</p></details>
-        <details><summary>How is my health information kept private?<span>+</span></summary><p>Your information is used to support your care and is only available to you and authorized clinic staff. Read our <a href="<?= url('privacy.php') ?>">Privacy Notice</a>.</p></details>
-        <details><summary>What should I do in an emergency?<span>+</span></summary><p>Do not wait for an appointment. Call 911 or go to the nearest hospital right away.</p></details>
-      </div>
-    </div>
-  </section>
-
-  <section id="contact" class="public-section contact-section">
-    <div class="public-container">
-      <div class="section-heading reveal"><div><p class="eyebrow">WE’RE HERE TO HELP</p><h2>Contact the health center</h2><p>Ask a general question and our team will follow up. Please don’t include private health details in this form.</p></div></div>
-      <div class="contact-grid">
-        <div class="contact-side reveal">
-          <article class="contact-info-card"><span><?= icon('phone', 20) ?></span><div><small>Call us</small><strong><?= $phone ? '<a href="tel:' . e(preg_replace('/[^0-9+]/', '', $phone)) . '">' . e($phone) . '</a>' : 'Phone details coming soon' ?></strong></div></article>
-          <article class="contact-info-card"><span><?= icon('mail', 20) ?></span><div><small>Email</small><strong><?= $email ? '<a href="mailto:' . e($email) . '">' . e($email) . '</a>' : 'Email details coming soon' ?></strong></div></article>
-          <article class="contact-info-card"><span><?= icon('clock', 20) ?></span><div><small>Today’s hours</small><strong><?= e($todayHours) ?></strong></div></article>
-          <div class="emergency-card"><span><?= icon('alert', 19) ?></span><div><strong>Need urgent help?</strong><p><?= e($emergencyNote ?: 'Do not wait for an appointment. Call 911 or go to the nearest hospital right away.') ?></p></div></div>
+  <div class="faq-contact-section">
+    <section id="faq" class="public-section public-container">
+      <div class="faq-layout">
+        <div class="section-heading reveal"><div><p class="eyebrow">GOOD TO KNOW</p><h2>Frequently asked questions</h2><p>Quick answers to common questions. Still unsure? We’re happy to help.</p></div><a class="text-link" href="#contact">Contact the clinic <?= icon('arrow-up-right', 16) ?></a></div>
+        <div class="faq-list reveal">
+          <details><summary>Do I need an account to visit the clinic?<span>+</span></summary><p>No. You can visit the health center without an online account. An account makes it easier to book and view your records.</p></details>
+          <details><summary>Are consultations free?<span>+</span></summary><p>Consultations provided by the barangay health center are free. Some outside tests or services may have separate costs; please ask our team first.</p></details>
+          <details><summary>How do I book an appointment online?<span>+</span></summary><p>Create an account, verify your mobile number, sign in, and choose a service and available time.</p></details>
+          <details><summary>What if I don’t have a health card?<span>+</span></summary><p>That’s okay. Bring a valid ID if you have one, and our staff can guide you on what to do next.</p></details>
+          <details><summary>Can I change or cancel my appointment?<span>+</span></summary><p>Sign in to view your appointments. If you need help changing a booking, call or message the health center.</p></details>
+          <details><summary>How is my health information kept private?<span>+</span></summary><p>Your information is used to support your care and is only available to you and authorized clinic staff. Read our <a href="<?= url('privacy.php') ?>">Privacy Notice</a>.</p></details>
+          <details><summary>What should I do in an emergency?<span>+</span></summary><p>Do not wait for an appointment. Call 911 or go to the nearest hospital right away.</p></details>
         </div>
-        <form class="contact-form glass-card reveal" method="post" action="<?= url('index.php#contact') ?>">
-          <?= csrf_field() ?><input type="hidden" name="form_action" value="public_contact">
-          <div class="honeypot" aria-hidden="true"><label for="website">Leave this field empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
-          <h3>Send us a message</h3><p>For general questions only. We’ll use your contact details to reply.</p>
-          <label for="contact_name">Your name</label><input id="contact_name" name="contact_name" maxlength="100" required value="<?= e(is_post() ? p('contact_name') : '') ?>">
-          <label for="contact_email">Email address</label><input id="contact_email" name="contact_email" type="email" maxlength="190" required value="<?= e(is_post() ? p('contact_email') : '') ?>">
-          <label for="contact_phone">Phone number <span>(optional)</span></label><input id="contact_phone" name="contact_phone" type="tel" maxlength="30" value="<?= e(is_post() ? p('contact_phone') : '') ?>">
-          <label for="contact_message">How can we help?</label><textarea id="contact_message" name="contact_message" rows="4" minlength="10" maxlength="2000" required><?= e(is_post() ? p('contact_message') : '') ?></textarea>
-          <p class="privacy-hint"><?= icon('shield', 14) ?> By sending this form, you agree that the clinic may use your details to respond. See our <a href="<?= url('privacy.php') ?>">Data Privacy Act notice</a>.</p>
-          <button class="btn lg" type="submit">Send message <?= icon('arrow-up-right', 16) ?></button>
-        </form>
       </div>
-    </div>
-  </section>
+    </section>
+
+    <section id="contact" class="public-section contact-section">
+      <div class="public-container">
+        <div class="section-heading reveal"><div><p class="eyebrow">WE’RE HERE TO HELP</p><h2>Contact the health center</h2><p>Ask a general question and our team will follow up. Please don’t include private health details in this form.</p></div></div>
+        <div class="contact-grid">
+          <div class="contact-side reveal">
+            <article class="contact-info-card"><span><?= icon('phone', 20) ?></span><div><small>Call us</small><strong><?= $phone ? '<a href="tel:' . e(preg_replace('/[^0-9+]/', '', $phone)) . '">' . e($phone) . '</a>' : 'Phone details coming soon' ?></strong></div></article>
+            <article class="contact-info-card"><span><?= icon('mail', 20) ?></span><div><small>Email</small><strong><?= $email ? '<a href="mailto:' . e($email) . '">' . e($email) . '</a>' : 'Email details coming soon' ?></strong></div></article>
+            <article class="contact-info-card"><span><?= icon('clock', 20) ?></span><div><small>Today’s hours</small><strong><?= e($todayHours) ?></strong></div></article>
+            <div class="emergency-card"><span><?= icon('alert', 19) ?></span><div><strong>Need urgent help?</strong><p><?= e($emergencyNote ?: 'Do not wait for an appointment. Call 911 or go to the nearest hospital right away.') ?></p></div></div>
+          </div>
+          <form class="contact-form glass-card reveal" method="post" action="<?= url('index.php#contact') ?>">
+            <?= csrf_field() ?><input type="hidden" name="form_action" value="public_contact">
+            <div class="honeypot" aria-hidden="true"><label for="website">Leave this field empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+            <h3>Send us a message</h3><p>For general questions only. We’ll use your contact details to reply.</p>
+            <label for="contact_name">Your name</label><input id="contact_name" name="contact_name" maxlength="100" required value="<?= e(is_post() ? p('contact_name') : '') ?>">
+            <label for="contact_email">Email address</label><input id="contact_email" name="contact_email" type="email" maxlength="190" required value="<?= e(is_post() ? p('contact_email') : '') ?>">
+            <label for="contact_phone">Phone number <span>(optional)</span></label><input id="contact_phone" name="contact_phone" type="tel" maxlength="30" value="<?= e(is_post() ? p('contact_phone') : '') ?>">
+            <label for="contact_message">How can we help?</label><textarea id="contact_message" name="contact_message" rows="4" minlength="10" maxlength="2000" required><?= e(is_post() ? p('contact_message') : '') ?></textarea>
+            <p class="privacy-hint"><?= icon('shield', 14) ?> By sending this form, you agree that the clinic may use your details to respond. See our <a href="<?= url('privacy.php') ?>">Data Privacy Act notice</a>.</p>
+            <button class="btn lg" type="submit">Send message <?= icon('arrow-up-right', 16) ?></button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
 </main>
 
 <footer class="public-footer">

@@ -137,7 +137,7 @@ function page_start(string $title, array $opts = []): void
     }
     echo '<link rel="stylesheet" href="' . e(url('assets/css/cinematic.css')) . '?v=5">';
     echo '<link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=5">';
-    echo '<link rel="stylesheet" href="' . e(url('assets/css/theme.css')) . '?v=2">';
+    echo '<link rel="stylesheet" href="' . e(url('assets/css/theme.css')) . '?v=3">';
     echo '</head>';
     echo '<body class="staff-page" data-base="' . e(BASE_PATH) . '" data-csrf="' . e(csrf_token()) . '">';
     echo '<div class="cura-atmosphere" aria-hidden="true"><span>' . icon('plus', 48) . '</span><span>' . icon('pill', 42) . '</span><span>' . icon('heart', 54) . '</span><span>' . icon('hexagon', 52) . '</span><span>' . icon('plus', 34) . '</span></div>';
