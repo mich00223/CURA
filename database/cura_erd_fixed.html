@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CURA Database ERD</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #172033;
+      background: #f3f6fa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; }
+
+    header {
+      padding: 2rem clamp(1rem, 5vw, 4rem);
+      color: #fff;
+      background: #173b63;
+    }
+
+    header h1 { margin: 0 0 .5rem; }
+    header p { max-width: 70rem; margin: .4rem 0; line-height: 1.5; }
+
+    main {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 3rem;
+    }
+
+    .notice, .legend {
+      margin: 0 0 1rem;
+      padding: 1rem;
+      border: 1px solid #cbd6e3;
+      border-radius: .6rem;
+      background: #fff;
+      line-height: 1.5;
+    }
+
+    .groups {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+      gap: 1rem;
+      align-items: start;
+    }
+
+    section {
+      padding: 1rem;
+      border: 1px solid #d5deea;
+      border-radius: .75rem;
+      background: #eaf0f7;
+    }
+
+    section h2 { margin: 0 0 .8rem; font-size: 1.15rem; }
+
+    .entities {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: .7rem;
+    }
+
+    article {
+      min-width: 0;
+      padding: .8rem;
+      border: 1px solid #ced8e4;
+      border-left: 4px solid #3676a8;
+      border-radius: .5rem;
+      background: #fff;
+      scroll-margin-top: 1rem;
+    }
+
+    article h3 {
+      margin: 0 0 .55rem;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 1rem;
+    }
+
+    ul { margin: 0; padding-left: 1.2rem; }
+    li { margin: .28rem 0; overflow-wrap: anywhere; }
+    .pk { color: #8a4c00; font-weight: 700; }
+    .fk { color: #184f79; }
+    .plain { color: #5b6574; }
+
+    a { color: #075e9b; }
+    a:hover, a:focus { color: #063f68; text-decoration-thickness: 2px; }
+
+    footer {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid #cbd6e3;
+      color: #4b5565;
+      line-height: 1.5;
+    }
+
+    @media print {
+      :root { background: #fff; }
+      header { padding: 1rem; color: #000; background: #fff; border-bottom: 2px solid #222; }
+      main { max-width: none; padding: 1rem 0; }
+      .groups { display: block; }
+      section { margin: 0 0 1rem; break-inside: avoid; background: #fff; }
+      article { break-inside: avoid; }
+      a { color: #000; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CURA Database ERD</h1>
+    <p>Key-focused relationship map for the 34 tables in <code>cura_fixed.sql</code>. Each foreign-key field links to its referenced table; use the SQL file for complete column definitions.</p>
+    <p>There are 60 enforced foreign-key constraints. Inline links are used instead of crossing connector lines so the groups remain readable and do not overlap.</p>
+  </header>
+
+  <main>
+    <div class="notice">
+      The requested original <code>cura_erd.html</code> was not present in the workspace. This separate ERD was prepared from the corrected SQL; it is not a comparison or edit of an existing diagram.
+    </div>
+    <div class="legend">
+      <span class="pk">PK</span> primary key
+      &nbsp; | &nbsp;
+      <span class="fk">FK</span> foreign key; click the target table
+      &nbsp; | &nbsp;
+      <span class="plain">Plain field / non-relational ID</span>
+    </div>
+
+    <div class="groups">
+      <section>
+        <h2>Identity, access &amp; operations</h2>
+        <div class="entities">
+          <article id="roles"><h3>roles</h3><ul>
+            <li class="pk">PK id</li><li class="plain">code, name</li>
+          </ul></article>
+          <article id="users"><h3>users</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK role_id &rarr; <a href="#roles">roles.id</a></li>
+            <li class="fk">FK created_by &rarr; <a href="#users">users.id</a> (self-reference)</li>
+            <li class="plain">first_name, middle_name, last_name, suffix, mobile, email, password_hash, is_active, mobile_verified_at, failed_attempts, locked_until, last_login_at, must_change_password, created_at, updated_at</li>
+          </ul></article>
+          <article id="staff_profiles"><h3>staff_profiles</h3><ul>
+            <li class="pk fk">PK/FK user_id &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">position, license_no, specialization</li>
+          </ul></article>
+          <article id="notifications"><h3>notifications</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK user_id &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">title, message, link, is_read, created_at</li>
+          </ul></article>
+          <article id="audit_logs"><h3>audit_logs</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK user_id &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">action, entity, entity_id, details, ip, created_at (entity_id is polymorphic)</li>
+          </ul></article>
+          <article id="system_settings"><h3>system_settings</h3><ul>
+            <li class="pk">PK setting_key</li><li class="plain">setting_value</li>
+          </ul></article>
+          <article id="announcements"><h3>announcements</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK updated_by &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">title, body, published_at, is_published, created_at, updated_at</li>
+          </ul></article>
+          <article id="contact_requests"><h3>contact_requests</h3><ul>
+            <li class="pk">PK id</li><li class="plain">name, email, phone, message, status, created_at</li>
+          </ul></article>
+          <article id="otp_verifications"><h3>otp_verifications</h3><ul>
+            <li class="pk">PK id</li><li class="plain">mobile, purpose, code_hash, expires_at, attempts, consumed_at, ip, created_at</li>
+          </ul></article>
+          <article id="sms_outbox"><h3>sms_outbox</h3><ul>
+            <li class="pk">PK id</li><li class="plain">mobile, message, driver, status, response, created_at</li>
+          </ul></article>
+          <article id="rate_limits"><h3>rate_limits</h3><ul>
+            <li class="pk">PK id</li><li class="plain">bucket, created_at</li>
+          </ul></article>
+          <article id="schedules"><h3>schedules</h3><ul>
+            <li class="pk">PK id</li><li class="plain">weekday, is_open, open_time, close_time, break_start, break_end</li>
+          </ul></article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Patients, households &amp; residents</h2>
+        <div class="entities">
+          <article id="barangays"><h3>barangays</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="plain">psgc_code, name, city, active</li>
+            <li class="plain">health_center_id has no matching health-center table in this schema; no FK is defined</li>
+          </ul></article>
+          <article id="patients"><h3>patients</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="fk">FK user_id &rarr; <a href="#users">users.id</a></li>
+            <li class="fk">FK created_by &rarr; <a href="#users">users.id</a></li>
+            <li class="fk">FK household_id &rarr; <a href="#households">households.id</a></li>
+            <li class="fk">FK family_unit_id &rarr; <a href="#family_units">family_units.id</a></li>
+            <li class="plain">patient_code, names, birth_date, sex, contact/address and medical-history fields, household details, qr_token, consent_at, created_at, updated_at</li>
+          </ul></article>
+          <article id="households"><h3>households</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="fk">FK barangay_id &rarr; <a href="#barangays">barangays.id</a></li>
+            <li class="fk">FK head_resident_id &rarr; <a href="#patients">patients.id</a></li>
+            <li class="plain">household_code, purok_sitio, address_note, families_count, created_at</li>
+          </ul></article>
+          <article id="family_units"><h3>family_units</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK household_id &rarr; <a href="#households">households.id</a></li>
+            <li class="plain">label, created_at</li>
+          </ul></article>
+          <article id="residents"><h3>residents</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="fk">FK patient_id &rarr; <a href="#patients">patients.id</a></li>
+            <li class="fk">FK user_id &rarr; <a href="#users">users.id</a></li>
+            <li class="fk">FK household_id &rarr; <a href="#households">households.id</a></li>
+            <li class="fk">FK family_unit_id &rarr; <a href="#family_units">family_units.id</a></li>
+            <li class="fk">FK barangay_id &rarr; <a href="#barangays">barangays.id</a></li>
+            <li class="plain">resident names, contact/address, household and living-situation fields, created_at, updated_at</li>
+          </ul></article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Services, scheduling &amp; appointments</h2>
+        <div class="entities">
+          <article id="health_services"><h3>health_services</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK assigned_user_id &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">name, description, duration_min, capacity_per_slot, requires_doctor, is_active, created_at, updated_at</li>
+          </ul></article>
+          <article id="closures"><h3>closures</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK created_by &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">closure_date, start_time, end_time, reason, created_at</li>
+          </ul></article>
+          <article id="appointments"><h3>appointments</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="fk">FK patient_id &rarr; <a href="#patients">patients.id</a></li>
+            <li class="fk">FK service_id &rarr; <a href="#health_services">health_services.id</a></li>
+            <li class="fk">FK assigned_user_id &rarr; <a href="#users">users.id</a></li>
+            <li class="fk">FK rescheduled_from &rarr; <a href="#appointments">appointments.id</a> (self-reference)</li>
+            <li class="fk">FK created_by &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">appt_code, date/time, active_slot_key, reason, status, source, cancellation/reschedule details, created_at, updated_at</li>
+          </ul></article>
+          <article id="appointment_history"><h3>appointment_history</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK appointment_id &rarr; <a href="#appointments">appointments.id</a></li>
+            <li class="fk">FK user_id &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">old_status, new_status, note, created_at</li>
+          </ul></article>
+          <article id="visits"><h3>visits</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="fk">FK patient_id &rarr; <a href="#patients">patients.id</a></li>
+            <li class="fk">FK appointment_id &rarr; <a href="#appointments">appointments.id</a></li>
+            <li class="fk">FK nurse_id &rarr; <a href="#users">users.id</a></li>
+            <li class="fk">FK doctor_id &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">visit_date, queue_no, priority, arrived_at, triage_note, completed_at</li>
+          </ul></article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Clinical records &amp; follow-up</h2>
+        <div class="entities">
+          <article id="vital_signs"><h3>vital_signs</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="fk">FK visit_id &rarr; <a href="#visits">visits.id</a></li>
+            <li class="fk">FK patient_id &rarr; <a href="#patients">patients.id</a></li>
+            <li class="fk">FK recorded_by &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">blood pressure, temperature, weight, height, bmi, pulse, resp_rate, spo2, notes, recorded_at</li>
+          </ul></article>
+          <article id="consultations"><h3>consultations</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="fk">FK visit_id &rarr; <a href="#visits">visits.id</a></li>
+            <li class="fk">FK patient_id &rarr; <a href="#patients">patients.id</a></li>
+            <li class="fk">FK doctor_id &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">clinical notes, status, started_at, finalized_at, created_at, updated_at</li>
+          </ul></article>
+          <article id="diagnoses"><h3>diagnoses</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK consultation_id &rarr; <a href="#consultations">consultations.id</a></li>
+            <li class="plain">description, icd_code, findings</li>
+          </ul></article>
+          <article id="consultation_amendments"><h3>consultation_amendments</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK consultation_id &rarr; <a href="#consultations">consultations.id</a></li>
+            <li class="fk">FK amended_by &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">reason, snapshot, created_at</li>
+          </ul></article>
+          <article id="referrals"><h3>referrals</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK consultation_id &rarr; <a href="#consultations">consultations.id</a></li>
+            <li class="fk">FK patient_id &rarr; <a href="#patients">patients.id</a></li>
+            <li class="fk">FK created_by &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">type, destination, reason, created_at</li>
+          </ul></article>
+          <article id="follow_ups"><h3>follow_ups</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK consultation_id &rarr; <a href="#consultations">consultations.id</a></li>
+            <li class="fk">FK patient_id &rarr; <a href="#patients">patients.id</a></li>
+            <li class="fk">FK appointment_id &rarr; <a href="#appointments">appointments.id</a></li>
+            <li class="fk">FK created_by &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">recommended_date, instructions, created_at</li>
+          </ul></article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Medicines, prescriptions &amp; inventory</h2>
+        <div class="entities">
+          <article id="medicines"><h3>medicines</h3><ul>
+            <li class="pk">PK id</li><li class="plain">name, generic_name, brand, strength, form, unit, reorder_level, is_active, created_at</li>
+          </ul></article>
+          <article id="medicine_batches"><h3>medicine_batches</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK medicine_id &rarr; <a href="#medicines">medicines.id</a></li>
+            <li class="fk">FK created_by &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">batch_no, expiry_date, qty_received, qty_available, supplier, date_received, created_at</li>
+          </ul></article>
+          <article id="prescriptions"><h3>prescriptions</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK consultation_id &rarr; <a href="#consultations">consultations.id</a></li>
+            <li class="fk">FK patient_id &rarr; <a href="#patients">patients.id</a></li>
+            <li class="fk">FK doctor_id &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">status, created_at</li>
+          </ul></article>
+          <article id="prescription_items"><h3>prescription_items</h3><ul>
+            <li class="pk">PK id</li><li class="fk">FK prescription_id &rarr; <a href="#prescriptions">prescriptions.id</a></li>
+            <li class="fk">FK medicine_id &rarr; <a href="#medicines">medicines.id</a> (nullable)</li>
+            <li class="plain">medicine_name, dosage, frequency, route, duration, quantity, instructions, qty_dispensed</li>
+          </ul></article>
+          <article id="medicine_dispensations"><h3>medicine_dispensations</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="fk">FK prescription_item_id &rarr; <a href="#prescription_items">prescription_items.id</a></li>
+            <li class="fk">FK batch_id &rarr; <a href="#medicine_batches">medicine_batches.id</a></li>
+            <li class="fk">FK dispensed_by &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">quantity, created_at</li>
+          </ul></article>
+          <article id="inventory_transactions"><h3>inventory_transactions</h3><ul>
+            <li class="pk">PK id</li>
+            <li class="fk">FK medicine_id &rarr; <a href="#medicines">medicines.id</a></li>
+            <li class="fk">FK batch_id &rarr; <a href="#medicine_batches">medicine_batches.id</a></li>
+            <li class="fk">FK user_id &rarr; <a href="#users">users.id</a></li>
+            <li class="plain">type, quantity, ref_type, ref_id, note, created_at (ref_id is polymorphic)</li>
+          </ul></article>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      Source: <code>database/cura_fixed.sql</code>. FK fields and targets in this page are intended to match its enforced constraints. <code>barangays.health_center_id</code> is left unlinked because no matching table exists; <code>audit_logs.entity_id</code> and <code>inventory_transactions.ref_id</code> are polymorphic references and are not ordinary foreign keys.
+    </footer>
+  </main>
+</body>
+</html>

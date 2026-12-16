@@ -13,7 +13,7 @@ function build_reports(string $from, string $to): array
     $R = function ($sql, $p = []) { return rows($sql, $p); };
     $S['summary'] = ['Summary for ' . fmt_date($from) . ' – ' . fmt_date($to), ['Measure', 'Value'], [
         ['Total registered residents (all time)', (int) val("SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.code = 'resident' AND u.is_active = 1")],
-        ['Total patient profiles (all time)', (int) val('SELECT COUNT(*) FROM patients WHERE is_active = 1')],
+        ['Total patient profiles (all time)', (int) val('SELECT COUNT(*) FROM patients')],
         ['Appointments in period', (int) val('SELECT COUNT(*) FROM appointments WHERE appt_date BETWEEN ? AND ?', [$from, $to])],
         ['Patient visits (checked in)', (int) val('SELECT COUNT(*) FROM visits WHERE visit_date BETWEEN ? AND ?', [$from, $to])],
         ['Completed consultations', (int) val("SELECT COUNT(*) FROM consultations WHERE status = 'final' AND DATE(finalized_at) BETWEEN ? AND ?", [$from, $to])],
@@ -34,9 +34,9 @@ function build_reports(string $from, string $to): array
         $R("SELECT DATE(c.finalized_at) f, d.last_name, (SELECT GROUP_CONCAT(description SEPARATOR '; ') FROM diagnoses x WHERE x.consultation_id = c.id) dx FROM consultations c JOIN users d ON d.id = c.doctor_id WHERE c.status = 'final' AND DATE(c.finalized_at) BETWEEN ? AND ? ORDER BY c.finalized_at DESC", [$from, $to]))];
     if (can('reports.demographics')) {
         $S['age'] = ['Patient demographics — age group and sex (aggregate)', ['Age group', 'Male', 'Female', 'Total'], array_map(function ($r) { return [$r['g'], (int) $r['m'], (int) $r['f'], (int) $r['t']]; },
-            $R("SELECT CASE WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 5 THEN '0-4' WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 18 THEN '5-17' WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 60 THEN '18-59' ELSE '60+' END g, SUM(sex = 'male') m, SUM(sex = 'female') f, COUNT(*) t FROM patients WHERE is_active = 1 GROUP BY g ORDER BY MIN(birth_date) DESC"))];
+            $R("SELECT CASE WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 5 THEN '0-4' WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 18 THEN '5-17' WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 60 THEN '18-59' ELSE '60+' END g, SUM(sex = 'male') m, SUM(sex = 'female') f, COUNT(*) t FROM patients GROUP BY g ORDER BY MIN(birth_date) DESC"))];
         $S['purok'] = ['Patients per Purok / Sitio (aggregate)', ['Purok / Sitio', 'Patients'], array_map(function ($r) { return [$r['pk'], (int) $r['c']]; },
-            $R("SELECT COALESCE(NULLIF(purok, ''), '(not specified)') pk, COUNT(*) c FROM patients WHERE is_active = 1 GROUP BY pk ORDER BY c DESC"))];
+            $R("SELECT COALESCE(NULLIF(purok, ''), '(not specified)') pk, COUNT(*) c FROM patients GROUP BY pk ORDER BY c DESC"))];
     }
     if (can('reports.inventory')) {
         $inv = stock_summary();

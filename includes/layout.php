@@ -131,13 +131,13 @@ function page_start(string $title, array $opts = []): void
         echo '<meta http-equiv="refresh" content="30">';
     }
     echo '<link rel="stylesheet" href="' . e(url('assets/css/cura.css')) . '?v=6">';
-    echo '<link rel="stylesheet" href="' . e(url('assets/css/staff-shell.css')) . '?v=1">';
+    echo '<link rel="stylesheet" href="' . e(url('assets/css/staff-shell.css')) . '?v=2">';
     if ($adminDashboard) {
         echo '<link rel="stylesheet" href="' . e(url('assets/css/admin-dashboard.css')) . '?v=1">';
     }
     echo '<link rel="stylesheet" href="' . e(url('assets/css/cinematic.css')) . '?v=5">';
-    echo '<link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=5">';
-    echo '<link rel="stylesheet" href="' . e(url('assets/css/theme.css')) . '?v=3">';
+    echo '<link rel="stylesheet" href="' . e(url('assets/css/forms.css')) . '?v=6">';
+    echo '<link rel="stylesheet" href="' . e(url('assets/css/theme.css')) . '?v=4">';
     echo '</head>';
     echo '<body class="staff-page" data-base="' . e(BASE_PATH) . '" data-csrf="' . e(csrf_token()) . '">';
     echo '<div class="cura-atmosphere" aria-hidden="true"><span>' . icon('plus', 48) . '</span><span>' . icon('pill', 42) . '</span><span>' . icon('heart', 54) . '</span><span>' . icon('hexagon', 52) . '</span><span>' . icon('plus', 34) . '</span></div>';
@@ -175,7 +175,7 @@ function page_start(string $title, array $opts = []): void
 
 function page_end(): void
 {
-    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=8"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=2"></script><script src="' . e(url('assets/js/forms.js')) . '?v=5"></script></body></html>';
+    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=9"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=2"></script><script src="' . e(url('assets/js/forms.js')) . '?v=5"></script></body></html>';
 }
 
 function public_start(string $title, bool $showLinks = false): void
@@ -224,15 +224,15 @@ function public_end(): void
     $authScripts = ['login.php'];
     $script = basename((string) $_SERVER['SCRIPT_NAME']);
     if ($script === 'register.php') {
-        echo '</main><script src="' . e(url('assets/js/cura.js')) . '?v=8"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=3"></script><script src="' . e(url('assets/js/forms.js')) . '?v=6"></script></body></html>';
+        echo '</main><script src="' . e(url('assets/js/cura.js')) . '?v=9"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=3"></script><script src="' . e(url('assets/js/forms.js')) . '?v=6"></script></body></html>';
         return;
     }
     if (in_array($script, $authScripts, true)) {
         echo '</main></div><footer class="auth-panel-footer"><span>© CURA, Barangay Health Center</span><nav><a href="' . e(url('privacy.php')) . '">Privacy</a><a href="' . e(url('index.php')) . '#help">Help</a></nav></footer></aside>';
-        echo '<aside class="auth-art-panel" aria-label="CURA health pulse artwork"><div class="auth-art-glow"></div><svg class="care-journey ecg-art" viewBox="0 0 720 760" aria-hidden="true"><defs><linearGradient id="ecgLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa"/><stop offset=".55" stop-color="#f6c177"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient><filter id="ecgGlow"><feGaussianBlur stdDeviation="7"/></filter></defs><ellipse cx="450" cy="390" rx="210" ry="210" fill="none" stroke="#c4b5fd" stroke-width="2" opacity=".12"/><ellipse cx="450" cy="390" rx="170" ry="170" fill="none" stroke="#c4b5fd" stroke-width="2" opacity=".16"/><ellipse cx="450" cy="390" rx="130" ry="130" fill="none" stroke="#f6c177" stroke-width="2" opacity=".12"/><path d="M40 430H170l46-30 38 52 38-150 50 238 44-110 40 0 38-42 38 42h162" fill="none" stroke="#8b5cf6" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity=".18" filter="url(#ecgGlow)"/><path d="M40 430H170l46-30 38 52 38-150 50 238 44-110 40 0 38-42 38 42h162" fill="none" stroke="url(#ecgLine)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="stroke-dasharray" values="0 900;900 0" dur="5s" repeatCount="indefinite"/></path><g class="health-float"><circle cx="130" cy="170" r="34" fill="#fff" opacity=".07"/><path d="M130 188c-22-20-47 9-23 29l23 20 23-20c24-20-1-49-23-29z" fill="none" stroke="#d8b4fe" stroke-width="3"/></g></svg><div class="auth-art-card"><div class="auth-art-card-icon">' . icon('heart', 22) . '</div><p>Your health center, always with you.</p><div class="auth-art-bullets"><span>' . icon('calendar', 16) . 'Next appointment: Tue 9:00 AM</span><span>' . icon('list', 16) . 'Queue number 12</span><span>' . icon('bell', 16) . 'Immunization reminder</span></div></div></aside></div><script src="' . e(url('assets/js/cura.js')) . '?v=8"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=3"></script><script src="' . e(url('assets/js/forms.js')) . '?v=6"></script></body></html>';
+        echo '<aside class="auth-art-panel" aria-label="CURA health pulse artwork"><div class="auth-art-glow"></div><svg class="care-journey ecg-art" viewBox="0 0 720 760" aria-hidden="true"><defs><linearGradient id="ecgLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa"/><stop offset=".55" stop-color="#f6c177"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient><filter id="ecgGlow"><feGaussianBlur stdDeviation="7"/></filter></defs><ellipse cx="450" cy="390" rx="210" ry="210" fill="none" stroke="#c4b5fd" stroke-width="2" opacity=".12"/><ellipse cx="450" cy="390" rx="170" ry="170" fill="none" stroke="#c4b5fd" stroke-width="2" opacity=".16"/><ellipse cx="450" cy="390" rx="130" ry="130" fill="none" stroke="#f6c177" stroke-width="2" opacity=".12"/><path d="M40 430H170l46-30 38 52 38-150 50 238 44-110 40 0 38-42 38 42h162" fill="none" stroke="#8b5cf6" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity=".18" filter="url(#ecgGlow)"/><path d="M40 430H170l46-30 38 52 38-150 50 238 44-110 40 0 38-42 38 42h162" fill="none" stroke="url(#ecgLine)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="stroke-dasharray" values="0 900;900 0" dur="5s" repeatCount="indefinite"/></path><g class="health-float"><circle cx="130" cy="170" r="34" fill="#fff" opacity=".07"/><path d="M130 188c-22-20-47 9-23 29l23 20 23-20c24-20-1-49-23-29z" fill="none" stroke="#d8b4fe" stroke-width="3"/></g></svg><div class="auth-art-card"><div class="auth-art-card-icon">' . icon('heart', 22) . '</div><p>Your health center, always with you.</p><div class="auth-art-bullets"><span>' . icon('calendar', 16) . 'Next appointment: Tue 9:00 AM</span><span>' . icon('list', 16) . 'Queue number 12</span><span>' . icon('bell', 16) . 'Immunization reminder</span></div></div></aside></div><script src="' . e(url('assets/js/cura.js')) . '?v=9"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=3"></script><script src="' . e(url('assets/js/forms.js')) . '?v=6"></script></body></html>';
         return;
     }
-    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=6"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=2"></script><script src="' . e(url('assets/js/forms.js')) . '?v=5"></script></body></html>';
+    echo '</main></div><script src="' . e(url('assets/js/cura.js')) . '?v=9"></script><script src="' . e(url('assets/js/form-widgets.js')) . '?v=2"></script><script src="' . e(url('assets/js/forms.js')) . '?v=5"></script></body></html>';
 }
 
 function kpi(string $label, $value, string $ic = 'activity', string $sub = '', string $tone = ''): string

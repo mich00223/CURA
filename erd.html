@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CURA database ERD</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--border:#253754;--text:#e7eefb;--muted:#a9bad3;--blue:#2f6fde;--blue-dark:#1e4f9d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 20px;background:#0e192a;border-bottom:1px solid var(--border)}
+h1{font-size:20px;line-height:1.2;margin:0 0 4px}.sub{color:var(--muted);font-size:13px}.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.pill{border:1px solid #33527f;border-radius:20px;padding:3px 10px;color:#cfe0ff;background:#152947;font-size:12px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px}.controls button{border:1px solid #3c5a82;background:#182a45;color:var(--text);border-radius:7px;padding:8px 11px;font-size:13px;cursor:pointer}.controls button:hover{background:#243d62}.controls button.primary{background:var(--blue-dark);border-color:#3e78d0}
+.notice{margin:14px 20px;padding:10px 13px;border:1px solid #705f2d;background:#302a17;border-radius:8px;color:#f6e5ad;font-size:13px}
+#canvas{height:calc(100vh - 146px);min-height:420px;overflow:auto;margin:0 12px 12px;border:1px solid var(--border);border-radius:10px;background:#f8fbff;overscroll-behavior:contain}
+#erd{width:max-content;min-width:100%;padding:24px}#erd svg{display:block;max-width:none!important;height:auto;overflow:visible}
+#erd svg .node.default .outer-path path:first-child{fill:#1e5bb8!important;stroke:#17488f!important}
+#erd svg .node.default .outer-path path:nth-child(2){stroke:#17488f!important}
+#erd svg .node.default .row-rect-odd path:first-child{fill:#fff!important}
+#erd svg .node.default .row-rect-even path:first-child{fill:#edf4ff!important}
+#erd svg .node.default .label .nodeLabel{color:#15253d!important}
+#erd svg .node.default .label.name .nodeLabel{color:#fff!important;font-weight:700!important}
+#erd svg .edge-thickness-normal.relationshipLine{stroke:#587ba8!important}
+#erd svg .edgeLabel .labelBkg{fill:#f8fbff!important;opacity:.96}
+#erd svg .edgeLabel .nodeLabel{color:#1d3554!important}
+footer{padding:0 20px 14px;color:var(--muted);font-size:12px}#status{color:#ffd27a}
+@media(max-width:800px){header{position:static;align-items:flex-start;flex-direction:column}.controls{justify-content:flex-start}.notice{margin:10px 12px}#canvas{height:calc(100vh - 240px);margin:0 8px 8px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head>
+<body>
+<header><div><h1>CURA database ERD</h1><div class="sub">Live XAMPP schema snapshot - verified 2026-12-16</div><div class="stats"><span class="pill">34 tables</span><span class="pill">333 columns</span><span class="pill">34 primary keys</span><span class="pill">58 foreign keys</span></div></div>
+<nav class="controls" aria-label="Diagram controls"><button id="zoomOut" title="Zoom out">-</button><span id="zoomLabel" class="pill">100%</span><button id="zoomIn" title="Zoom in">+</button><button id="centerView" title="Center the current view">Center</button><button id="fitAll" title="Fit the entire diagram in the viewer">Fit all</button><button id="saveSvg" class="primary">Export SVG</button><button id="savePng" class="primary">Export PNG</button></nav></header>
+<div class="notice"><strong>Schema note:</strong> only enforced foreign keys are drawn. <code>audit_logs.user_id</code> and <code>family_units.household_id</code> are not enforced relationships in the live schema; <code>barangays.health_center_id</code> has no target table. No relationships are inferred.</div>
+<main id="canvas" aria-label="Scrollable entity relationship diagram"><div id="erd" class="mermaid">erDiagram
+  direction LR
+  announcements {
+    int id PK "int(10) unsigned NOT NULL"
+    string title "varchar(160) NOT NULL"
+    string body "text NOT NULL"
+    datetime published_at "datetime NOT NULL"
+    int is_published "tinyint(1) NOT NULL"
+    int updated_by FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+    datetime updated_at "datetime NOT NULL"
+  }
+  appointment_history {
+    int id PK "int(10) unsigned NOT NULL"
+    int appointment_id FK "int(10) unsigned NOT NULL"
+    string old_status "varchar(30) NULL"
+    string new_status "varchar(30) NOT NULL"
+    string note "varchar(255) NULL"
+    int user_id FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  appointments {
+    int id PK "int(10) unsigned NOT NULL"
+    string appt_code UK "varchar(20) NULL"
+    int patient_id FK, UK "int(10) unsigned NOT NULL"
+    int service_id FK "int(10) unsigned NOT NULL"
+    date appt_date UK "date NOT NULL"
+    time appt_time UK "time NOT NULL"
+    int active_slot_key UK "tinyint(3) unsigned NULL"
+    string reason "text NOT NULL"
+    string status "enum NOT NULL"
+    string source "enum NOT NULL"
+    int assigned_user_id FK "int(10) unsigned NULL"
+    string cancel_reason "varchar(255) NULL"
+    int resched_requested "tinyint(1) NOT NULL"
+    string resched_note "varchar(255) NULL"
+    int rescheduled_from FK "int(10) unsigned NULL"
+    int created_by FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+    datetime updated_at "datetime NOT NULL"
+  }
+  audit_logs {
+    bigint id PK "bigint(20) unsigned NOT NULL"
+    int user_id "int(10) unsigned NULL"
+    string action "varchar(60) NOT NULL"
+    string entity "varchar(40) NULL"
+    int entity_id "int(10) unsigned NULL"
+    string details "varchar(1000) NULL"
+    string ip "varchar(45) NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  barangays {
+    int id PK "int(10) unsigned NOT NULL"
+    string psgc_code "varchar(20) NULL"
+    string name UK "varchar(120) NOT NULL"
+    string city UK "varchar(120) NOT NULL"
+    int health_center_id "int(10) unsigned NULL"
+    int active "tinyint(1) NOT NULL"
+  }
+  closures {
+    int id PK "int(10) unsigned NOT NULL"
+    date closure_date "date NOT NULL"
+    time start_time "time NULL"
+    time end_time "time NULL"
+    string reason "varchar(150) NOT NULL"
+    int created_by FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  consultation_amendments {
+    int id PK "int(10) unsigned NOT NULL"
+    int consultation_id FK "int(10) unsigned NOT NULL"
+    int amended_by FK "int(10) unsigned NOT NULL"
+    string reason "varchar(255) NOT NULL"
+    string snapshot "mediumtext NOT NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  consultations {
+    int id PK "int(10) unsigned NOT NULL"
+    int visit_id FK, UK "int(10) unsigned NOT NULL"
+    int patient_id FK "int(10) unsigned NOT NULL"
+    int doctor_id FK "int(10) unsigned NOT NULL"
+    string chief_complaint "text NULL"
+    string history_present_illness "text NULL"
+    string medical_history "text NULL"
+    string physical_exam "text NULL"
+    string observations "text NULL"
+    string treatment_plan "text NULL"
+    string doctor_notes "text NULL"
+    string followup_instructions "text NULL"
+    string status "enum NOT NULL"
+    datetime started_at "datetime NOT NULL"
+    datetime finalized_at "datetime NULL"
+    datetime created_at "datetime NOT NULL"
+    datetime updated_at "datetime NOT NULL"
+  }
+  contact_requests {
+    bigint id PK "bigint(20) unsigned NOT NULL"
+    string name "varchar(100) NOT NULL"
+    string email "varchar(190) NOT NULL"
+    string phone "varchar(30) NULL"
+    string message "varchar(2000) NOT NULL"
+    string status "enum NOT NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  diagnoses {
+    int id PK "int(10) unsigned NOT NULL"
+    int consultation_id FK "int(10) unsigned NOT NULL"
+    string description "varchar(255) NOT NULL"
+    string icd_code "varchar(20) NULL"
+    string findings "text NULL"
+  }
+  family_units {
+    int id PK "int(10) unsigned NOT NULL"
+    int household_id "int(10) unsigned NOT NULL"
+    string label "varchar(80) NOT NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  follow_ups {
+    int id PK "int(10) unsigned NOT NULL"
+    int consultation_id FK "int(10) unsigned NOT NULL"
+    int patient_id FK "int(10) unsigned NOT NULL"
+    date recommended_date "date NOT NULL"
+    string instructions "text NULL"
+    int appointment_id FK "int(10) unsigned NULL"
+    int created_by FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  health_services {
+    int id PK "int(10) unsigned NOT NULL"
+    string name UK "varchar(120) NOT NULL"
+    string description "varchar(255) NULL"
+    int duration_min "smallint(5) unsigned NOT NULL"
+    int capacity_per_slot "smallint(5) unsigned NOT NULL"
+    int requires_doctor "tinyint(1) NOT NULL"
+    int assigned_user_id FK "int(10) unsigned NULL"
+    int is_active "tinyint(1) NOT NULL"
+    datetime created_at "datetime NOT NULL"
+    datetime updated_at "datetime NOT NULL"
+  }
+  households {
+    int id PK "int(10) unsigned NOT NULL"
+    string household_code UK "varchar(24) NOT NULL"
+    int barangay_id FK "int(10) unsigned NULL"
+    string purok_sitio "varchar(80) NULL"
+    string address_note "varchar(255) NULL"
+    int head_resident_id FK "int(10) unsigned NULL"
+    int families_count "tinyint(3) unsigned NOT NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  inventory_transactions {
+    int id PK "int(10) unsigned NOT NULL"
+    int medicine_id FK "int(10) unsigned NOT NULL"
+    int batch_id FK "int(10) unsigned NULL"
+    string type "enum NOT NULL"
+    int quantity "int(11) NOT NULL"
+    string ref_type "varchar(30) NULL"
+    int ref_id "int(10) unsigned NULL"
+    string note "varchar(255) NULL"
+    int user_id FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  medicine_batches {
+    int id PK "int(10) unsigned NOT NULL"
+    int medicine_id FK, UK "int(10) unsigned NOT NULL"
+    string batch_no UK "varchar(60) NOT NULL"
+    date expiry_date "date NOT NULL"
+    int qty_received "int(10) unsigned NOT NULL"
+    int qty_available "int(10) unsigned NOT NULL"
+    string supplier "varchar(120) NULL"
+    date date_received "date NOT NULL"
+    int created_by FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  medicine_dispensations {
+    int id PK "int(10) unsigned NOT NULL"
+    int prescription_item_id FK "int(10) unsigned NOT NULL"
+    int batch_id FK "int(10) unsigned NOT NULL"
+    int quantity "int(10) unsigned NOT NULL"
+    int dispensed_by FK "int(10) unsigned NOT NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  medicines {
+    int id PK "int(10) unsigned NOT NULL"
+    string name UK "varchar(120) NOT NULL"
+    string generic_name "varchar(120) NOT NULL"
+    string brand "varchar(120) NULL"
+    string strength UK "varchar(50) NOT NULL"
+    string form UK "varchar(40) NOT NULL"
+    string unit "varchar(20) NOT NULL"
+    int reorder_level "int(10) unsigned NOT NULL"
+    int is_active "tinyint(1) NOT NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  notifications {
+    int id PK "int(10) unsigned NOT NULL"
+    int user_id FK "int(10) unsigned NOT NULL"
+    string title "varchar(150) NOT NULL"
+    string message "varchar(500) NOT NULL"
+    string link "varchar(200) NULL"
+    int is_read "tinyint(1) NOT NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  otp_verifications {
+    int id PK "int(10) unsigned NOT NULL"
+    string mobile "varchar(11) NOT NULL"
+    string purpose "enum NOT NULL"
+    string code_hash "char(64) NOT NULL"
+    datetime expires_at "datetime NOT NULL"
+    int attempts "tinyint(3) unsigned NOT NULL"
+    datetime consumed_at "datetime NULL"
+    string ip "varchar(45) NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  patients {
+    int id PK "int(10) unsigned NOT NULL"
+    string patient_code UK "varchar(20) NULL"
+    int user_id FK, UK "int(10) unsigned NULL"
+    string first_name "varchar(80) NOT NULL"
+    string middle_name "varchar(80) NULL"
+    string last_name "varchar(80) NOT NULL"
+    string suffix "varchar(10) NULL"
+    date birth_date "date NOT NULL"
+    string sex "enum NOT NULL"
+    string mobile "varchar(11) NULL"
+    string email "varchar(150) NULL"
+    string address "varchar(255) NOT NULL"
+    string purok "varchar(80) NULL"
+    string barangay "varchar(100) NOT NULL"
+    string civil_status "enum NULL"
+    string emergency_name "varchar(120) NULL"
+    string emergency_mobile "varchar(20) NULL"
+    string emergency_relation "varchar(60) NULL"
+    string allergies "text NULL"
+    string medical_conditions "text NULL"
+    string current_medications "text NULL"
+    datetime consent_at "datetime NULL"
+    int created_by FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+    datetime updated_at "datetime NOT NULL"
+    int household_id FK "int(10) unsigned NULL"
+    int family_unit_id FK "int(10) unsigned NULL"
+    string household_role "enum NULL"
+    string living_situation "enum NULL"
+    string relation_to_head "varchar(80) NULL"
+    string stay_duration "varchar(40) NULL"
+    string household_head_name "varchar(120) NULL"
+    string own_family_with_you "enum NULL"
+    int own_family_count "tinyint(3) unsigned NULL"
+    string place_manager "varchar(120) NULL"
+    string other_living "varchar(120) NULL"
+    string qr_token UK "varchar(64) NULL"
+  }
+  prescription_items {
+    int id PK "int(10) unsigned NOT NULL"
+    int prescription_id FK "int(10) unsigned NOT NULL"
+    int medicine_id FK "int(10) unsigned NULL"
+    string medicine_name "varchar(150) NOT NULL"
+    string dosage "varchar(60) NOT NULL"
+    string frequency "varchar(80) NOT NULL"
+    string route "varchar(40) NOT NULL"
+    string duration "varchar(60) NOT NULL"
+    int quantity "int(10) unsigned NOT NULL"
+    string instructions "varchar(255) NULL"
+    int qty_dispensed "int(10) unsigned NOT NULL"
+  }
+  prescriptions {
+    int id PK "int(10) unsigned NOT NULL"
+    int consultation_id FK "int(10) unsigned NOT NULL"
+    int patient_id FK "int(10) unsigned NOT NULL"
+    int doctor_id FK "int(10) unsigned NOT NULL"
+    string status "enum NOT NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  rate_limits {
+    int id PK "int(10) unsigned NOT NULL"
+    string bucket "varchar(120) NOT NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  referrals {
+    int id PK "int(10) unsigned NOT NULL"
+    int consultation_id FK "int(10) unsigned NOT NULL"
+    int patient_id FK "int(10) unsigned NOT NULL"
+    string type "enum NOT NULL"
+    string destination "varchar(150) NOT NULL"
+    string reason "text NULL"
+    int created_by FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  residents {
+    int id PK "int(10) unsigned NOT NULL"
+    int patient_id FK, UK "int(10) unsigned NOT NULL"
+    int user_id FK, UK "int(10) unsigned NOT NULL"
+    int household_id FK "int(10) unsigned NULL"
+    int family_unit_id FK "int(10) unsigned NULL"
+    string first_name "varchar(80) NOT NULL"
+    string middle_initial "varchar(1) NULL"
+    string last_name "varchar(80) NOT NULL"
+    string suffix "varchar(10) NULL"
+    string mobile "varchar(11) NULL"
+    string email "varchar(150) NULL"
+    int barangay_id FK "int(10) unsigned NULL"
+    string purok_sitio "varchar(80) NULL"
+    string street_landmark "varchar(255) NULL"
+    string household_code "varchar(24) NULL"
+    string living_situation "enum NOT NULL"
+    string household_role "enum NULL"
+    string relation_to_head "varchar(80) NULL"
+    string stay_duration "varchar(40) NULL"
+    int families_count "tinyint(3) unsigned NULL"
+    string family_label "varchar(80) NULL"
+    string household_head_name "varchar(120) NULL"
+    string own_family_with_you "enum NULL"
+    int own_family_count "tinyint(3) unsigned NULL"
+    string place_manager "varchar(120) NULL"
+    string other_living "varchar(120) NULL"
+    datetime created_at "datetime NOT NULL"
+    datetime updated_at "datetime NOT NULL"
+  }
+  roles {
+    int id PK "tinyint(3) unsigned NOT NULL"
+    string code UK "varchar(30) NOT NULL"
+    string name "varchar(60) NOT NULL"
+  }
+  schedules {
+    int id PK "int(10) unsigned NOT NULL"
+    int weekday UK "tinyint(3) unsigned NOT NULL"
+    int is_open "tinyint(1) NOT NULL"
+    time open_time "time NOT NULL"
+    time close_time "time NOT NULL"
+    time break_start "time NULL"
+    time break_end "time NULL"
+  }
+  sms_outbox {
+    int id PK "int(10) unsigned NOT NULL"
+    string mobile "varchar(11) NOT NULL"
+    string message "varchar(300) NOT NULL"
+    string driver "varchar(20) NOT NULL"
+    string status "enum NOT NULL"
+    string response "varchar(500) NULL"
+    datetime created_at "datetime NOT NULL"
+  }
+  staff_profiles {
+    int user_id PK, FK "int(10) unsigned NOT NULL"
+    string position "varchar(80) NULL"
+    string license_no "varchar(60) NULL"
+    string specialization "varchar(100) NULL"
+  }
+  system_settings {
+    string setting_key PK "varchar(60) NOT NULL"
+    string setting_value "text NULL"
+  }
+  users {
+    int id PK "int(10) unsigned NOT NULL"
+    int role_id FK "tinyint(3) unsigned NOT NULL"
+    string first_name "varchar(80) NOT NULL"
+    string middle_name "varchar(80) NULL"
+    string last_name "varchar(80) NOT NULL"
+    string suffix "varchar(10) NULL"
+    string mobile UK "varchar(11) NULL"
+    string email UK "varchar(150) NULL"
+    string password_hash "varchar(255) NOT NULL"
+    int is_active "tinyint(1) NOT NULL"
+    datetime mobile_verified_at "datetime NULL"
+    int failed_attempts "tinyint(3) unsigned NOT NULL"
+    datetime locked_until "datetime NULL"
+    datetime last_login_at "datetime NULL"
+    int must_change_password "tinyint(1) NOT NULL"
+    int created_by FK "int(10) unsigned NULL"
+    datetime created_at "datetime NOT NULL"
+    datetime updated_at "datetime NOT NULL"
+  }
+  visits {
+    int id PK "int(10) unsigned NOT NULL"
+    int patient_id FK "int(10) unsigned NOT NULL"
+    int appointment_id FK, UK "int(10) unsigned NOT NULL"
+    date visit_date UK "date NOT NULL"
+    int queue_no UK "smallint(5) unsigned NOT NULL"
+    string priority "enum NOT NULL"
+    datetime arrived_at "datetime NOT NULL"
+    int nurse_id FK "int(10) unsigned NULL"
+    int doctor_id FK "int(10) unsigned NULL"
+    string triage_note "varchar(255) NULL"
+    datetime completed_at "datetime NULL"
+  }
+  vital_signs {
+    int id PK "int(10) unsigned NOT NULL"
+    int visit_id FK "int(10) unsigned NOT NULL"
+    int patient_id FK "int(10) unsigned NOT NULL"
+    int bp_systolic "smallint(5) unsigned NULL"
+    int bp_diastolic "smallint(5) unsigned NULL"
+    decimal temperature "decimal(4,1) NULL"
+    decimal weight_kg "decimal(5,1) NULL"
+    decimal height_cm "decimal(5,1) NULL"
+    decimal bmi "decimal(4,1) NULL"
+    int pulse "smallint(5) unsigned NULL"
+    int resp_rate "smallint(5) unsigned NULL"
+    int spo2 "smallint(5) unsigned NULL"
+    string chief_complaint "text NULL"
+    string nursing_notes "text NULL"
+    string flags "varchar(255) NULL"
+    int recorded_by FK "int(10) unsigned NOT NULL"
+    datetime recorded_at "datetime NOT NULL"
+  }
+  users |o--o{ announcements : fk_announcement_staff
+  appointments ||--o{ appointment_history : fk_hist_appt
+  users |o--o{ appointment_history : fk_hist_user
+  users |o--o{ appointments : fk_appt_created_by
+  patients ||--o{ appointments : fk_appt_patient
+  appointments |o--o{ appointments : fk_appt_rescheduled_from
+  health_services ||--o{ appointments : fk_appt_service
+  users |o--o{ appointments : fk_appt_staff
+  users |o--o{ closures : fk_closure_created_by
+  consultations ||--o{ consultation_amendments : fk_amend_consult
+  users ||--o{ consultation_amendments : fk_amend_user
+  users ||--o{ consultations : fk_consult_doctor
+  patients ||--o{ consultations : fk_consult_patient
+  visits ||--o| consultations : fk_consult_visit
+  consultations ||--o{ diagnoses : fk_dx_consult
+  appointments |o--o{ follow_ups : fk_fu_appt
+  consultations ||--o{ follow_ups : fk_fu_consult
+  users |o--o{ follow_ups : fk_fu_created_by
+  patients ||--o{ follow_ups : fk_fu_patient
+  users |o--o{ health_services : fk_service_staff
+  barangays |o--o{ households : fk_household_barangay
+  patients |o--o{ households : fk_household_head
+  medicine_batches |o--o{ inventory_transactions : fk_txn_batch
+  medicines ||--o{ inventory_transactions : fk_txn_med
+  users |o--o{ inventory_transactions : fk_txn_user
+  users |o--o{ medicine_batches : fk_batch_created_by
+  medicines ||--o{ medicine_batches : fk_batch_med
+  medicine_batches ||--o{ medicine_dispensations : fk_disp_batch
+  prescription_items ||--o{ medicine_dispensations : fk_disp_item
+  users ||--o{ medicine_dispensations : fk_disp_user
+  users ||--o{ notifications : fk_notif_user
+  users |o--o{ patients : fk_patient_created_by
+  family_units |o--o{ patients : fk_patient_family_unit
+  households |o--o{ patients : fk_patient_household
+  users |o--o| patients : fk_patient_user
+  medicines |o--o{ prescription_items : fk_rxi_med
+  prescriptions ||--o{ prescription_items : fk_rxi_rx
+  consultations ||--o{ prescriptions : fk_rx_consult
+  users ||--o{ prescriptions : fk_rx_doctor
+  patients ||--o{ prescriptions : fk_rx_patient
+  consultations ||--o{ referrals : fk_ref_consult
+  users |o--o{ referrals : fk_ref_created_by
+  patients ||--o{ referrals : fk_ref_patient
+  barangays |o--o{ residents : fk_resident_barangay
+  family_units |o--o{ residents : fk_resident_family
+  households |o--o{ residents : fk_resident_household
+  patients ||--o| residents : fk_resident_patient
+  users ||--o| residents : fk_resident_user
+  users ||--o| staff_profiles : fk_staff_user
+  users |o--o{ users : fk_users_created_by
+  roles ||--o{ users : fk_users_role
+  appointments ||--o| visits : fk_visit_appt
+  users |o--o{ visits : fk_visit_doctor
+  users |o--o{ visits : fk_visit_nurse
+  patients ||--o{ visits : fk_visit_patient
+  patients ||--o{ vital_signs : fk_vs_patient
+  users ||--o{ vital_signs : fk_vs_user
+  visits ||--o{ vital_signs : fk_vs_visit</div></main>
+<footer><span id="status">Loading diagram...</span> - Mermaid.js is loaded from jsDelivr; internet access is required to render this standalone HTML file.</footer>
+<script>
+(() => {
+  const status = document.getElementById('status');
+  const host = document.getElementById('erd');
+  const viewport = document.getElementById('canvas');
+  let svg = null, baseWidth = 0, baseHeight = 0, scale = 1;
+  const exportCss = '.node.default .outer-path path:first-child{fill:#1e5bb8!important;stroke:#17488f!important}.node.default .outer-path path:nth-child(2){stroke:#17488f!important}.node.default .row-rect-odd path:first-child{fill:#fff!important}.node.default .row-rect-even path:first-child{fill:#edf4ff!important}.node.default .label .nodeLabel{color:#15253d!important}.node.default .label.name .nodeLabel{color:#fff!important;font-weight:700!important}.edge-thickness-normal.relationshipLine{stroke:#587ba8!important}.edgeLabel .labelBkg{fill:#f8fbff!important;opacity:.96}.edgeLabel .nodeLabel{color:#1d3554!important}';
+  function centerView() {
+    viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
+    viewport.scrollTop = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2);
+  }
+  function centerCore() {
+    if (!svg) return centerView();
+    const names = new Set(['roles','users','patients','households','barangays','health_services','appointments','visits','consultations']);
+    const nodes = [...svg.querySelectorAll('.node.default')].filter(node => names.has(node.querySelector('.label.name')?.textContent?.trim()));
+    if (!nodes.length) return centerView();
+    const boxes = nodes.map(node => node.getBoundingClientRect());
+    const bounds = viewport.getBoundingClientRect();
+    const centerX = (Math.min(...boxes.map(box => box.left)) + Math.max(...boxes.map(box => box.right))) / 2;
+    const centerY = (Math.min(...boxes.map(box => box.top)) + Math.max(...boxes.map(box => box.bottom))) / 2;
+    viewport.scrollLeft += centerX - (bounds.left + viewport.clientWidth / 2);
+    viewport.scrollTop += centerY - (bounds.top + viewport.clientHeight / 2);
+  }
+  function setScale(next, keepFocus = true) {
+    if (!svg) return;
+    const oldWidth = viewport.scrollWidth, oldHeight = viewport.scrollHeight;
+    const focusX = keepFocus && oldWidth ? (viewport.scrollLeft + viewport.clientWidth / 2) / oldWidth : 0.5;
+    const focusY = keepFocus && oldHeight ? (viewport.scrollTop + viewport.clientHeight / 2) / oldHeight : 0.5;
+    scale = Math.max(0.02, Math.min(2, next));
+    svg.style.width = (baseWidth * scale) + 'px';
+    svg.style.height = (baseHeight * scale) + 'px';
+    document.getElementById('zoomLabel').textContent = Math.round(scale * 100) + '%';
+    requestAnimationFrame(() => {
+      viewport.scrollLeft = Math.max(0, focusX * viewport.scrollWidth - viewport.clientWidth / 2);
+      viewport.scrollTop = Math.max(0, focusY * viewport.scrollHeight - viewport.clientHeight / 2);
+    });
+  }
+  function getSvgForExport() {
+    const copy = svg.cloneNode(true);
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    copy.setAttribute('width', String(Math.ceil(baseWidth)));
+    copy.setAttribute('height', String(Math.ceil(baseHeight)));
+    copy.style.width = '';
+    copy.style.height = '';
+    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    style.textContent = exportCss;
+    copy.appendChild(style);
+    return copy;
+  }
+  function download(name, blob) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+  }
+  async function render() {
+    if (!window.mermaid) throw new Error('Mermaid.js did not load. Check the internet connection and reload.');
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',er:{layoutDirection:'LR',useMaxWidth:false,entityPadding:10},themeVariables:{fontFamily:'Segoe UI, Arial, sans-serif',primaryColor:'#eaf2ff',primaryBorderColor:'#1e5bb8',primaryTextColor:'#18304e',lineColor:'#587ba8',tertiaryColor:'#f6f9ff',background:'#f8fbff'}});
+    await mermaid.run({querySelector:'#erd'});
+    svg = host.querySelector('svg');
+    if (!svg) throw new Error('Mermaid completed without producing an SVG.');
+    const viewBox = svg.viewBox.baseVal;
+    baseWidth = viewBox.width || parseFloat(svg.getAttribute('width'));
+    baseHeight = viewBox.height || parseFloat(svg.getAttribute('height'));
+    svg.style.maxWidth = 'none';
+    setScale(0.65, false);
+    setTimeout(centerCore, 120);
+    status.textContent = 'Rendered successfully';
+  }
+  document.getElementById('zoomIn').addEventListener('click', () => setScale(scale + 0.15));
+  document.getElementById('zoomOut').addEventListener('click', () => setScale(scale - 0.15));
+  document.getElementById('centerView').addEventListener('click', centerCore);
+  document.getElementById('fitAll').addEventListener('click', () => {
+    if (!svg) return;
+    const availableWidth = Math.max(100, viewport.clientWidth - 48);
+    const availableHeight = Math.max(100, viewport.clientHeight - 48);
+    setScale(Math.min(1, availableWidth / baseWidth, availableHeight / baseHeight), false);
+    requestAnimationFrame(centerView);
+  });
+  document.getElementById('saveSvg').addEventListener('click', () => {
+    if (!svg) return;
+    const xml = new XMLSerializer().serializeToString(getSvgForExport());
+    download('cura-erd.svg', new Blob([xml], {type:'image/svg+xml;charset=utf-8'}));
+  });
+  document.getElementById('savePng').addEventListener('click', () => {
+    if (!svg) return;
+    const xml = new XMLSerializer().serializeToString(getSvgForExport());
+    const image = new Image();
+    const url = URL.createObjectURL(new Blob([xml], {type:'image/svg+xml;charset=utf-8'}));
+    image.onload = () => {
+      const exportScale = 0.5, canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(baseWidth * exportScale);
+      canvas.height = Math.ceil(baseHeight * exportScale);
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#f8fbff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => { if (blob) download('cura-erd.png', blob); URL.revokeObjectURL(url); }, 'image/png');
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); status.textContent = 'PNG export failed; try SVG export.'; };
+    image.src = url;
+  });
+  render().catch(error => { status.textContent = error.message; status.style.color = '#ff9292'; console.error(error); });
+})();
+</script>
+</body>
+</html>

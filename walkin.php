@@ -3,7 +3,7 @@ require __DIR__ . '/includes/bootstrap.php';
 $u = require_perm('queue.checkin');
 $pat = null;
 $pid = (int) (is_post() ? p('patient_id') : g('patient'));
-if ($pid) { $pat = row('SELECT * FROM patients WHERE id = ? AND is_active = 1', [$pid]); }
+if ($pid) { $pat = row('SELECT * FROM patients WHERE id = ?', [$pid]); }
 if ($pat && is_post()) {
     [$ok, $msg] = register_walkin((int) $pat['id'], (int) p('service_id'), p('reason'), p('urgent') ? 'urgent' : 'normal');
     flash($ok ? 'success' : 'error', $ok ? pname($pat) . ' registered as a walk-in. ' . $msg : $msg);
@@ -15,10 +15,9 @@ if (!$pat) {
     $qs = g('q');
     echo '<div class="card"><h2>1. Find the patient</h2><form class="filters" method="get">' . input_field('Patient ID, name or mobile number', 'q', $qs, 'text', 'required autofocus') . '<button class="btn">' . icon('search', 16) . ' Search</button></form>';
     if ($qs !== '') {
-        $like = '%' . $qs . '%';
-        $list = rows("SELECT * FROM patients WHERE is_active = 1 AND (patient_code LIKE ? OR mobile LIKE ? OR CONCAT(first_name,' ',last_name) LIKE ? OR CONCAT(last_name,' ',first_name) LIKE ?) ORDER BY last_name LIMIT 20", [$like, $like, $like, $like]);
+        $list = search_booking_patients($qs);
         echo '<ul class="list">';
-        foreach ($list as $p) { echo '<li><span>' . e(pname($p)) . ' <span class="muted small">' . e($p['patient_code']) . ' · ' . age_of($p['birth_date']) . ' y/o · ' . e($p['mobile']) . '</span></span><a class="btn sm" href="' . url('walkin.php?patient=' . $p['id']) . '">Select</a></li>'; }
+        foreach ($list as $p) { echo '<li><span>' . e(pname($p)) . ' <span class="muted small">' . e($p['patient_code'] ?: 'No patient ID') . ' · ' . age_of($p['birth_date']) . ' y/o · ' . e($p['mobile'] ?: 'No mobile listed') . '</span></span><a class="btn sm" href="' . e(url('walkin.php?patient=' . (int) $p['id'])) . '">Select</a></li>'; }
         echo '</ul>';
         if (!$list) { echo '<p class="muted">No existing record found.</p>'; }
     }

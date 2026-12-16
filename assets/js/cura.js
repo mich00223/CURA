@@ -611,39 +611,194 @@
     art.addEventListener('mouseleave', function () { journey.style.transform = ''; });
   }
 
-  // Auto Slot Selector for Booking Flow
-  var svc = $('#service'), dt = $('#date'), box = $('#slots');
+  var patientSearchForm = $('#patient-search-form');
+  if (patientSearchForm) {
+    var patientSearchInput = $('#patient-search-query', patientSearchForm);
+    var patientSearchResults = $('#patient-search-results');
+    var patientSearchStatus = $('#patient-search-status');
+    var patientSearchTimer = null;
+    var patientSearchRequest = 0;
+
+    function renderPatientSearchResults(patients) {
+      patientSearchResults.replaceChildren();
+      if (!patients.length) {
+        var empty = document.createElement('p');
+        empty.className = 'empty muted';
+        empty.textContent = 'No patients matched that search. ';
+        var registerLink = document.createElement('a');
+        registerLink.href = base + '/patients.php?new=1';
+        registerLink.textContent = 'Register a new patient';
+        empty.appendChild(registerLink);
+        patientSearchResults.appendChild(empty);
+        return;
+      }
+
+      var list = document.createElement('ul');
+      list.className = 'list';
+      patients.forEach(function (patient) {
+        var item = document.createElement('li');
+        var details = document.createElement('span');
+        var name = document.createElement('strong');
+        name.textContent = patient.name;
+        var meta = document.createElement('span');
+        meta.className = 'muted small';
+        meta.textContent = (patient.patient_code || 'No patient ID') + ' · ' + (patient.mobile || 'No mobile listed');
+        details.append(name, document.createTextNode(' '), meta);
+
+        var link = document.createElement('a');
+        link.className = 'btn sm';
+        link.href = base + '/book.php?patient=' + encodeURIComponent(patient.id);
+        link.textContent = 'Select patient';
+        item.append(details, link);
+        list.appendChild(item);
+      });
+      patientSearchResults.appendChild(list);
+    }
+
+    function searchPatients(query) {
+      var value = query.trim();
+      var request = ++patientSearchRequest;
+      if (!value) {
+        patientSearchResults.replaceChildren();
+        patientSearchStatus.textContent = 'Enter a patient ID, name, or mobile number to search.';
+        patientSearchInput.removeAttribute('aria-busy');
+        return;
+      }
+      if (value.length < 2 && !/^\d+$/.test(value)) {
+        patientSearchResults.replaceChildren();
+        patientSearchStatus.textContent = 'Type at least two characters to search.';
+        patientSearchInput.removeAttribute('aria-busy');
+        return;
+      }
+
+      patientSearchInput.setAttribute('aria-busy', 'true');
+      patientSearchStatus.textContent = 'Searching patients…';
+      fetch(base + '/api/patient-search.php?q=' + encodeURIComponent(value), {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' }
+      })
+        .then(function (response) {
+          return response.json().then(function (data) {
+            if (!response.ok) throw new Error(data.message || 'Patient search failed.');
+            return data;
+          });
+        })
+        .then(function (data) {
+          if (request !== patientSearchRequest) return;
+          renderPatientSearchResults(Array.isArray(data.patients) ? data.patients : []);
+          patientSearchStatus.textContent = data.patients && data.patients.length
+            ? 'Found ' + data.patients.length + ' matching patient' + (data.patients.length === 1 ? '' : 's') + '. Select the correct patient.'
+            : (data.message || 'No patients matched that search.');
+        })
+        .catch(function (error) {
+          if (request !== patientSearchRequest) return;
+          patientSearchResults.replaceChildren();
+          patientSearchStatus.textContent = error.message || 'Patient search failed. Please try again.';
+        })
+        .then(function () {
+          if (request === patientSearchRequest) patientSearchInput.removeAttribute('aria-busy');
+        });
+    }
+
+    if (patientSearchInput) {
+      patientSearchInput.addEventListener('input', function () {
+        window.clearTimeout(patientSearchTimer);
+        patientSearchTimer = window.setTimeout(function () {
+          searchPatients(patientSearchInput.value);
+        }, 250);
+      });
+      patientSearchForm.addEventListener('submit', function () {
+        var button = patientSearchForm.querySelector('button[type="submit"]');
+        var label = button && button.querySelector('.patient-search-label');
+        patientSearchStatus.textContent = 'Searching patients…';
+        if (button) {
+          button.disabled = true;
+          button.setAttribute('aria-busy', 'true');
+          if (label) label.textContent = 'Searching…';
+        }
+      });
+    }
+  }
+
+  // Load slots asynchronously and ignore responses for an outdated service/date.
+  var svc = $('#service'), dt = $('#date'), box = $('#slots'), slotStatus = $('#slot-status');
+  var slotRequest = 0;
+  function setSlotStatus(message, busy) {
+    if (!slotStatus) return;
+    slotStatus.textContent = message;
+    slotStatus.setAttribute('aria-busy', busy ? 'true' : 'false');
+  }
   function loadSlots() {
     if (!box || !svc || !dt) return;
     var slotError = $('#time-slot-error');
     if (slotError) slotError.replaceChildren();
     box.classList.remove('has-error');
+    var request = ++slotRequest;
     if (!svc.value || !dt.value) {
-      box.innerHTML = '<span class="muted">Choose a service and a date to see available times.</span>';
+      box.replaceChildren();
+      setSlotStatus('Choose a service and a date to see available times.', false);
       return;
     }
-    box.innerHTML = '<span class="loading-skeleton" role="status"><span class="sr-only">Loading available times...</span></span>';
-    fetch(base + '/api/slots.php?service=' + encodeURIComponent(svc.value) + '&date=' + encodeURIComponent(dt.value), { credentials: 'same-origin' })
-      .then(function (r) { if (!r.ok) throw new Error('Slots request failed'); return r.json(); })
-      .then(function (d) {
-        if (!d.slots || !d.slots.length) {
-          box.innerHTML = '<span class="muted">' + (d.message || 'No available times on this date.') + '</span>';
-          return;
-        }
-        box.innerHTML = '';
-        d.slots.forEach(function (s) {
-          var l = document.createElement('label');
-          l.className = 'slot' + (s.left < 1 ? ' disabled' : '');
-          l.innerHTML = '<input type="radio" name="time" value="' + s.time + '" required ' + (s.left < 1 ? 'disabled' : '') + '><span>' + s.label + '</span><small>' + s.left + ' available</small>';
-          box.appendChild(l);
+
+    var selectedTime = box.dataset.selectedTime || '';
+    box.innerHTML = '<span class="loading-skeleton" aria-hidden="true"></span>';
+    setSlotStatus('Loading available time slots…', true);
+    fetch(base + '/api/slots.php?service=' + encodeURIComponent(svc.value) + '&date=' + encodeURIComponent(dt.value), {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' }
+    })
+      .then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok) throw new Error(data.message || 'Could not load time slots.');
+          return data;
         });
       })
-      .catch(function() { box.innerHTML = '<span class="muted">Error fetching slots.</span>'; });
+      .then(function (data) {
+        if (request !== slotRequest) return;
+        box.replaceChildren();
+        if (!Array.isArray(data.slots) || !data.slots.length) {
+          setSlotStatus(data.message || 'No available times on this date.', false);
+          return;
+        }
+
+        var available = 0;
+        data.slots.forEach(function (slot) {
+          var label = document.createElement('label');
+          label.className = 'slot' + (slot.left < 1 ? ' disabled' : '');
+          var radio = document.createElement('input');
+          radio.type = 'radio';
+          radio.name = 'time';
+          radio.value = slot.time;
+          radio.required = true;
+          radio.disabled = slot.left < 1;
+          radio.checked = slot.time === selectedTime && !radio.disabled;
+          var time = document.createElement('span');
+          time.textContent = slot.label;
+          var remaining = document.createElement('small');
+          remaining.textContent = slot.left + ' available';
+          label.append(radio, time, remaining);
+          box.appendChild(label);
+          if (slot.left > 0) available++;
+        });
+        box.dataset.selectedTime = '';
+        setSlotStatus(available ? available + ' time slot' + (available === 1 ? '' : 's') + ' available.' : 'All listed time slots are full. Choose another date or service.', false);
+      })
+      .catch(function (error) {
+        if (request !== slotRequest) return;
+        box.replaceChildren();
+        setSlotStatus(error.message || 'Could not load time slots. Please try again.', false);
+      });
   }
 
   if (svc && dt) {
-    svc.addEventListener('change', loadSlots);
-    dt.addEventListener('change', loadSlots);
+    svc.addEventListener('change', function () {
+      box.dataset.selectedTime = '';
+      loadSlots();
+    });
+    dt.addEventListener('change', function () {
+      box.dataset.selectedTime = '';
+      loadSlots();
+    });
     loadSlots();
   }
 })();

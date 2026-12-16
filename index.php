@@ -173,7 +173,7 @@ $daysForDisplay = array_merge(array_slice($days, 1), ['Sunday']);
   <link rel="preload" href="<?= url('assets/fonts/plus-jakarta-sans-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="<?= url('assets/css/cura.css') ?>?v=6">
   <link rel="stylesheet" href="<?= url('assets/css/cinematic.css') ?>?v=5">
-  <link rel="stylesheet" href="<?= url('assets/css/public-overview.css') ?>?v=1">
+  <link rel="stylesheet" href="<?= url('assets/css/public-overview.css') ?>?v=3">
   <link rel="stylesheet" href="<?= url('assets/css/theme.css') ?>?v=3">
 </head>
 <body class="public-page overview-page" data-base="<?= e(BASE_PATH) ?>">
@@ -196,6 +196,7 @@ $daysForDisplay = array_merge(array_slice($days, 1), ['Sunday']);
       <a href="#announcements" data-section="announcements">Announcements</a>
       <a href="#faq" data-section="faq">FAQ</a>
       <a href="#contact" data-section="contact">Contact</a>
+      <?php if (APP_ENV === 'local'): ?><a href="<?= url('erd.html') ?>" target="_blank" rel="noopener">Database ERD</a><?php endif; ?>
       <div class="nav-actions">
         <label class="sr-only" for="languageToggle">Choose language</label>
         <select id="languageToggle" class="language-select" aria-label="Choose language">

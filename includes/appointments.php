@@ -4,6 +4,39 @@
 function tmin(string $t): int { $p = explode(':', $t); return ((int) $p[0]) * 60 + (int) ($p[1] ?? 0); }
 function mtime(int $m): string { return sprintf('%02d:%02d', intdiv($m, 60), $m % 60); }
 
+function search_booking_patients(string $query, int $limit = 20): array
+{
+    $query = trim($query);
+    if ($query === '') { return []; }
+
+    $like = '%' . $query . '%';
+    $mobileNeedle = norm_mobile($query) ?? preg_replace('/\D+/', '', $query);
+    $matches = [
+        'patient_code LIKE ?',
+        "CONCAT_WS(' ', first_name, middle_name, last_name, suffix) LIKE ?",
+        "CONCAT_WS(' ', last_name, first_name, middle_name) LIKE ?",
+    ];
+    $params = [$like, $like, $like];
+    if ($mobileNeedle !== '') {
+        $matches[] = 'mobile LIKE ?';
+        $params[] = '%' . $mobileNeedle . '%';
+    }
+    if (ctype_digit($query)) {
+        $matches[] = 'id = ?';
+        $params[] = (int) $query;
+    }
+
+    $limit = max(1, min(50, $limit));
+    return rows(
+        'SELECT id, patient_code, first_name, middle_name, last_name, suffix, mobile, birth_date
+         FROM patients
+         WHERE ' . implode(' OR ', $matches) . '
+         ORDER BY last_name, first_name
+         LIMIT ' . $limit,
+        $params
+    );
+}
+
 // All time slots of a service on a date, with remaining capacity.
 function slots_for(array $svc, string $date): array
 {

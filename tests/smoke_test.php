@@ -57,6 +57,24 @@ smoke('Resident role login credentials', function () use (&$tempUserId) {
     $u = row('SELECT password_hash FROM users WHERE id = ?', [$tempUserId]);
     return $u && password_verify('SmokeTest!123', $u['password_hash']);
 });
+smoke('Booking patient search matches ID, name and mobile', function () use (&$tempPatientId) {
+    $patient = row('SELECT patient_code, mobile FROM patients WHERE id = ?', [$tempPatientId]);
+    if (!$patient) return false;
+    foreach ([$patient['patient_code'], 'Smoke Resident', $patient['mobile'], (string) $tempPatientId] as $term) {
+        $matches = search_booking_patients((string) $term);
+        if (!array_filter($matches, function ($match) use (&$tempPatientId) { return (int) $match['id'] === (int) $tempPatientId; })) return false;
+    }
+    return true;
+});
+smoke('Booking rejects invalid service, past date and invalid time', function () use (&$tempPatientId) {
+    $service = row('SELECT id FROM health_services WHERE is_active = 1 LIMIT 1');
+    if (!$service) return false;
+    $tomorrow = date('Y-m-d', strtotime('+1 day'));
+    $badService = book_appointment($tempPatientId, 0, $tomorrow, '09:00', '', 'staff', null, 'confirmed');
+    $pastDate = book_appointment($tempPatientId, (int) $service['id'], date('Y-m-d', strtotime('-1 day')), '09:00', '', 'staff', null, 'confirmed');
+    $badTime = book_appointment($tempPatientId, (int) $service['id'], $tomorrow, '99:99', '', 'staff', null, 'confirmed');
+    return !$badService['ok'] && !$pastDate['ok'] && !$badTime['ok'];
+});
 smoke('Booking creates an appointment', function () use (&$tempPatientId, &$tempAppointmentId) {
     $service = row('SELECT * FROM health_services WHERE is_active = 1 LIMIT 1');
     if (!$service) return false;

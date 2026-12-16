@@ -221,6 +221,12 @@ try {
     try {
         $pdo->beginTransaction();
         foreach (array_unique($createdUsers) as $userId) {
+            q(
+                "DELETE FROM audit_logs
+                 WHERE action = 'register' AND entity = 'user' AND entity_id = ? AND user_id = ?
+                   AND details = ?",
+                [$userId, $userId, 'Resident registration and consent recorded']
+            );
             q('DELETE FROM residents WHERE user_id = ?', [$userId]);
             q('DELETE FROM patients WHERE user_id = ?', [$userId]);
             q('DELETE FROM users WHERE id = ?', [$userId]);
@@ -229,6 +235,7 @@ try {
             q('DELETE FROM patients WHERE id = ?', [$patientId]);
         }
         foreach (array_unique($createdHouseholds) as $householdId) {
+            q('DELETE FROM family_units WHERE household_id = ?', [$householdId]);
             q('DELETE FROM households WHERE id = ?', [$householdId]);
         }
         foreach (array_unique($createdMobiles) as $mobile) {
