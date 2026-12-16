@@ -33,9 +33,10 @@ if ($canEdit && is_post() && p('action') === 'create') {
     $showNew = true;
 }
 $qs = g('q');
-$w = ['p.is_active = 1']; $pr = [];
+$w = []; $pr = [];
 if ($qs !== '') { $l = '%' . $qs . '%'; $w[] = "(p.patient_code LIKE ? OR p.mobile LIKE ? OR CONCAT(p.first_name,' ',p.last_name) LIKE ? OR CONCAT(p.last_name,' ',p.first_name) LIKE ?)"; array_push($pr, $l, $l, $l, $l); }
-$list = rows("SELECT p.*, (SELECT MAX(appt_date) FROM appointments a WHERE a.patient_id = p.id AND a.status = 'completed') AS last_visit FROM patients p WHERE " . implode(' AND ', $w) . ' ORDER BY p.last_name, p.first_name LIMIT 100', $pr);
+$where = $w ? ' WHERE ' . implode(' AND ', $w) : '';
+$list = rows("SELECT p.*, (SELECT MAX(appt_date) FROM appointments a WHERE a.patient_id = p.id AND a.status = 'completed') AS last_visit FROM patients p" . $where . ' ORDER BY p.last_name, p.first_name LIMIT 100', $pr);
 page_start('Patients');
 foreach ($err as $m) { echo '<div class="alert a-error" role="alert">' . e($m) . (isset($dupId) ? ' <a href="' . url('patient.php?id=' . $dupId) . '">Open existing record</a>' : '') . '</div>'; }
 if ($showNew):
